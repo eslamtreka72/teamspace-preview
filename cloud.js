@@ -13,7 +13,9 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v25";
+var BUILD="v26";
+var connState="checking";
+var connReason="";
 var MAX_FILE=2*1024*1024;
 var CHUNK_BYTES=700000;
 var DISMISS_KEY="teamspace.auth.dismissed.v1";
@@ -235,6 +237,7 @@ function openAccountSheet(){
     '<p class="auth-note">'+L("ابعت المعرّف ده لميوز عشان يتحط في قواعد التيم.","Send this ID so it can be added to the team rules.")+'</p>'+
     '<p class="auth-note">'+L("الشات والأهداف بتتحفظ في تيم واحد ومشتركة مع الأعضاء التلاتة.","Chat and goals are stored once for the team and shared by all three members.")+'</p>'+
     '<p class="auth-note build-line">'+L("الإصدار ","Build ")+BUILD+'</p>'+
+    '<p class="auth-note" id="accountStatus"></p>'+
     '<div class="pw-box">'+
       '<div class="pw-title">'+L("تغيير كلمة المرور","Change password")+'</div>'+
       '<input id="pwCurrent" class="auth-input" type="password" dir="ltr" autocomplete="current-password" placeholder="'+L("الباسورد الحالي","Current password")+'">'+
@@ -247,6 +250,7 @@ function openAccountSheet(){
     '<button class="auth-skip" id="accountClose" type="button">'+L("رجوع","Back")+'</button>';
   wrap.appendChild(card);document.body.appendChild(wrap);
   card.querySelector("#accountEmail").textContent=user?user.email:"";
+  var stEl=card.querySelector("#accountStatus");if(stEl)stEl.textContent=statusLine();
   var uidEl=card.querySelector("#accountUid");uidEl.textContent=user?user.uid:"";
   card.querySelector("#accountUidCopy").addEventListener("click",function(){
     var uid=user?user.uid:"";if(!uid)return;
@@ -290,23 +294,51 @@ function openAccountSheet(){
     wrap.remove();
   });
 }
-function noteFor(state){
-  var note=document.querySelector(".local-note");
-  if(note)note.textContent=(state==="cloud"&&db)
-    ? L("متصل بالتيم — الرسايل والأهداف بتوصل للكل","Connected to the team — messages and goals reach everyone")
-    : L("معاينة محلية: الرسايل مش هتوصل للتيم","Local preview: messages do not reach the team");
-  var pill=$("cloudPill");
-  if(!pill){
-    pill=el("div","cloud-pill");pill.id="cloudPill";
-    var head=document.querySelector(".head");
-    if(head&&head.parentNode)head.parentNode.insertBefore(pill,head.nextSibling);
-  }
-  pill.hidden=state==="cloud";
-  pill.textContent=state==="offline"
-    ? L("مش قادرين نوصل لفايربيز — شغالين محلي.","Firebase unreachable — running locally.")
-    : "";
-  if(state!=="offline")pill.hidden=true;
+function bannerText(){
+  if(!fbauth||!fbauth.currentUser)
+    return L("وضع تجريبي: مفيش حساب — الرسايل بتتخزن على الجهاز بس ومش هتوصل للتيم","Demo mode: no account — messages stay on this device and do not reach the team");
+  if(connState==="online")
+    return L("متصل بالتيم — الرسايل والأهداف بتوصل للكل","Connected to the team — messages and goals reach everyone");
+  if(connState==="checking")
+    return L("بنجهز الاتصال بالتيم…","Connecting to the team…");
+  if(connState==="denied")
+    return L("الحساب ده مش عضو في التيم — مش مسموح له يقرا أو يكتب","This account is not a team member — it cannot read or write");
+  return L("مش قادرين نوصل لفايربيز — الرسايل مش هتتبعت","Cannot reach Firebase — messages will not be sent");
 }
+function paintBanner(){
+  var note=document.querySelector(".local-note");
+  if(!note)return;
+  note.textContent=bannerText();
+  var warn=!!fbauth&&!!fbauth.currentUser&&connState!=="online";
+  note.classList.toggle("banner-warn",warn);
+  note.style.color=warn?"#ffd166":"";
+}
+function statusLine(){
+  if(!fbauth||!fbauth.currentUser)return L("الحالة: محلي — السبب: مفيش حساب مسجل","Status: local — reason: no signed-in account");
+  if(connState==="online")return L("الحالة: متصل","Status: connected");
+  if(connState==="checking")return L("الحالة: بنجهز الاتصال…","Status: connecting…");
+  if(connState==="denied")return L("الحالة: مرفوض — السبب: الحساب مش عضو في التيم","Status: denied — reason: account is not a team member");
+  return L("الحالة: محلي — السبب: ","Status: local — reason: ")+(connReason||"unknown");
+}
+function setConn(state,reason){
+  connState=state;connReason=reason||"";
+  console.warn("[teamspace] connection state:",state,reason||"");
+  paintBanner();paintComposer();
+  var st=document.getElementById("accountStatus");if(st)st.textContent=statusLine();
+}
+async function probeConn(){
+  if(!db||!fbauth||!fbauth.currentUser){ setConn("local","no-user"); return; }
+  setConn("checking");
+  try{
+    await db.doc(TEAM).get();
+    setConn("online");
+  }catch(e){
+    var c=(e&&e.code)||"unknown";
+    if(String(c).indexOf("permission-denied")>=0)setConn("denied",c);
+    else setConn("offline",c+" "+(e&&e.message||""));
+  }
+}
+function noteFor(){ paintBanner(); }
 
 /* ---------- shared data ---------- */
 function tsOf(v){
@@ -565,29 +597,36 @@ function hooks(){
     _renderProject();
     try{
       if(mode==="cloud"&&user&&current)renderCloudFeed($("feed"));
-      var note=document.querySelector(".local-note");
-      if(note)note.textContent=(mode==="cloud"&&user&&db)
-        ? L("متصل بالتيم — الرسايل والأهداف بتوصل للكل","Connected to the team — messages and goals reach everyone")
-        : L("معاينة محلية: الرسايل مش هتوصل للتيم","Local preview: messages do not reach the team");
+      paintBanner();
     }catch(e){console.error(e);}
   };
   window.addEventListener("focus",paintComposer);
   var _sendChatMessage=sendChatMessage;
   sendChatMessage=function(){
-    if(mode==="cloud"&&user&&current){
+    if(user&&current){
       var input=$("messageInput");
       var text=input?input.value.trim():"";
       if(!text)return;
+      if(connState!=="online"){
+        loud(L("مش متصلين بالتيم — الرسالة مش هتتبعت. ","Not connected to the team — the message was not sent. ")+statusLine());
+        if(connState==="offline")probeConn();
+        return;
+      }
       input.value="";
       sendMessageCloud(text).then(function(){var f=$("feed");if(f)f.scrollTop=f.scrollHeight;})
-        .catch(function(err){if(input)input.value=text;toastError(err);});
+        .catch(function(err){
+          if(input)input.value=text;
+          toastError(err);
+          var c=(err&&err.code)||"";
+          if(c.indexOf("unavailable")>=0||c.indexOf("network")>=0||c.indexOf("deadline")>=0)probeConn();
+        });
       return;
     }
     return _sendChatMessage();
   };
   var _addGoal=addGoal;
   addGoal=function(){
-    if(mode==="cloud"&&user&&current){
+    if(user&&current){
       var input=$("goalInput");var v=input?input.value.trim():"";
       if(!v){if(input)input.focus();return;}
       input.value="";
@@ -599,7 +638,7 @@ function hooks(){
   var _deleteGoal=deleteGoal;
   deleteGoal=function(pid,tid){
     var g=(cloudGoals[pid]||[]).filter(function(x){return x.id===tid;})[0];
-    if(mode==="cloud"&&user&&g){
+    if(user&&g){
       db.doc(TEAM+"/projects/"+pid+"/goals/"+tid).update({deleted:true,deletedAt:stamp(),deletedBy:user.uid}).then(function(){
         customState.goalBin=(customState.goalBin||[]).concat({id:makeId("bin"),projectId:pid,task:{id:tid,ar:g.ar,en:g.en},index:0,builtin:false,cloud:true,deletedBy:user.uid,at:new Date().toISOString()});
         saveCustom();
@@ -607,13 +646,14 @@ function hooks(){
       }).catch(toastError);
       return;
     }
+    if(user){loud(L("الهدف ده من قالب المشروع — مش محفوظ على التيم، فمش بيتحذف للكل","This goal belongs to the project template — it is not stored for the team, so it cannot be deleted for everyone"));return;}
     return _deleteGoal(pid,tid);
   };
   var _restoreGoal=restoreGoal;
   restoreGoal=function(binId){
     var bin=customState.goalBin||[];
     var entry=bin.filter(function(x){return x.id===binId;})[0];
-    if(mode==="cloud"&&user&&entry&&entry.cloud){
+    if(user&&entry&&entry.cloud){
       if(entry.deletedBy&&user&&entry.deletedBy!==user.uid){loud(L("الحذف ده من عضو تاني — هو اللي يقدر يرجعه","Another member deleted this one — only they can restore it"));return;}
       db.doc(TEAM+"/projects/"+entry.projectId+"/goals/"+entry.task.id).update({deleted:false,deletedAt:null,deletedBy:null}).then(function(){
         customState.goalBin=bin.filter(function(x){return x.id!==binId;});saveCustom();renderSection();
@@ -621,11 +661,12 @@ function hooks(){
       }).catch(toastError);
       return;
     }
+    if(user){loud(L("الحذف ده محلي ومش على التيم","That deletion is local only, not on the team"));return;}
     return _restoreGoal(binId);
   };
   var _sendPendingClip=sendPendingClip;
   sendPendingClip=async function(){
-    if(mode==="cloud"&&user&&current&&pendingClip){
+    if(user&&current&&pendingClip){
       var clip=pendingClip;
       if(clip.blob&&clip.blob.size>MAX_FILE){loud(L("التسجيل أكبر من ٢ ميجا — سجّل مقطع أقصر","The recording is over 2 MB — record a shorter clip"));return;}
       try{
@@ -653,7 +694,7 @@ function hooks(){
   document.getElementById("tasks").addEventListener("change",function(e){
     var id=e.target&&e.target.id;if(!id||!current)return;
     var g=(cloudGoals[current.id]||[]).filter(function(x){return x.id===id;})[0];
-    if(!g||mode!=="cloud"||!user)return;
+    if(!g||!user)return;
     db.doc(TEAM+"/projects/"+current.id+"/goals/"+id).update({done:!!e.target.checked}).catch(toastError);
   },true);
 }
@@ -674,14 +715,16 @@ function maybePromptAuth(){
   if(dismissed)return;
   openAuth("signin");
 }
-function readyForWrites(){ return !!db || !user; }
+function readyForWrites(){ return !user || (!!db && connState==="online"); }
 function paintComposer(){
   var send=document.getElementById("sendMessage");
   if(!send)return;
   var ok=readyForWrites();
   send.disabled=!ok;
   send.setAttribute("aria-disabled",ok?"false":"true");
-  send.title=ok?"":L("لسه بنجهز الاتصال — استنى ثانية","Still connecting — one moment");
+  send.title=ok?"":(user&&connState==="denied"
+    ? L("الحساب مش عضو في التيم","This account is not a team member")
+    : L("لسه بنجهز الاتصال — استنى ثانية","Still connecting — one moment"));
 }
 function capInputs(){
   var mi=document.getElementById("messageInput");
@@ -710,9 +753,16 @@ async function boot(){
       else setAuthError(authErrorText(err));
     });
     paintComposer();
-    fbauth.onAuthStateChanged(function(u){onUser(u);paintComposer();if(!u)maybePromptAuth();});
+    window.addEventListener("online",probeConn);
+    window.addEventListener("offline",function(){setConn("offline","browser offline");});
+    fbauth.onAuthStateChanged(function(u){
+      onUser(u);
+      if(u)probeConn();else setConn("local","no-user");
+      paintComposer();
+      if(!u)maybePromptAuth();
+    });
   }catch(e){
-    mode="offline";noteFor("offline");console.warn("shared mode off:",e&&e.message);
+    mode="offline";setConn("offline","sdk init failed: "+(e&&e.message||""));console.warn("shared mode off:",e&&e.message);
   }
 }
 window.renderAttachmentInto=renderAttachment;
