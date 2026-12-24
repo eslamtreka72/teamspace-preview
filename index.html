@@ -408,7 +408,10 @@ const dict={
      micUnsupported:'تسجيل الصوت مش متاح في المتصفح ده.',micError:'التسجيل ما بدأش. راجع إذن الميكروفون وجرب تاني.',
      saveAudioError:'ما قدرناش نحفظ الرسالة الصوتية على الجهاز. جرّب تاني.',play:'تشغيل الرسالة الصوتية',pause:'إيقاف الرسالة الصوتية'}
 };
-let lang='ar', view='home', section='home', current=null, currentDec=null;
+const LANG_KEY='teamspace.language.v1';
+let lang='ar';
+try{const savedLang=localStorage.getItem(LANG_KEY);if(savedLang==='ar'||savedLang==='en')lang=savedLang;}catch(e){}
+let view='home', section='home', current=null, currentDec=null;
 const T=k=>dict[lang][k];
 const pick=(o)=>typeof o==='function'?o:o[lang]!==undefined?o[lang]:o.ar;
 function createAvatar(memberId,className,tagName='div'){
@@ -787,8 +790,13 @@ function applyLang(){
   else if(view==='dec') renderDecision();
   else renderSection();
 }
-document.getElementById('lang').addEventListener('click',()=>{ lang=lang==='ar'?'en':'ar'; applyLang(); });
-document.getElementById('lang').addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); lang=lang==='ar'?'en':'ar'; applyLang(); } });
+function toggleLanguage(){
+  lang=lang==='ar'?'en':'ar';
+  try{localStorage.setItem(LANG_KEY,lang);}catch(e){}
+  applyLang();
+}
+document.getElementById('lang').addEventListener('click',toggleLanguage);
+document.getElementById('lang').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleLanguage();}});
 document.getElementById('back').addEventListener('click',()=>{if(recording)stopRecording();goBack();});
 document.getElementById('startRecording').addEventListener('click',startRecording);
 document.getElementById('stopRecording').addEventListener('click',stopRecording);
@@ -801,7 +809,7 @@ document.querySelectorAll('#nav .item').forEach(it=>it.addEventListener('click',
   document.querySelectorAll('#nav .item').forEach(x=>x.classList.remove('active'));
   it.classList.add('active');
   if(recording)stopRecording();
-  section=it.dataset.filter;
+  section=it.dataset.filter==='all'?'home':it.dataset.filter;
   view='list'; current=null; currentDec=null;
   showView('list'); renderSection();
 }));
