@@ -13,7 +13,7 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v34";
+var BUILD="v35";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -80,9 +80,9 @@ function buildAuthUI(){
     '<button class="auth-google" id="authGoogle" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.3 17.6 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.5c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.6-10.3 6.6-17.5Z"/><path fill="#FBBC05" d="M10.4 28.7A14.6 14.6 0 0 1 9.6 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.8-6.1Z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.5-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.9 2.4-6.4 0-11.7-3.8-13.6-9.2l-7.8 6.1C6.5 42.6 14.6 48 24 48Z"/></svg><span>'+L("الدخول بجوجل","Continue with Google")+'</span></button>'+
     '<div class="auth-divider"><span>'+L("أو","or")+'</span></div>'+
     '<label class="auth-label" for="authEmail">الإيميل</label>'+
-    '<input id="authEmail" class="auth-input" type="email" inputmode="email" autocomplete="username" dir="ltr" placeholder="name@example.com">'+
+    '<input id="authEmail" name="email" class="auth-input" type="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" placeholder="name@example.com">'+
     '<div id="authPassWrap"><label class="auth-label" for="authPass">الباسورد</label>'+
-    '<input id="authPass" class="auth-input" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••••"></div>'+
+    '<input id="authPass" name="password" class="auth-input" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" placeholder="••••••••"></div>'+
     '<div class="auth-error" id="authError" role="alert"></div>'+
     '<div class="auth-info" id="authInfo" role="status"></div>'+
     '<button class="auth-submit" id="authSubmit" type="button">دخول</button>'+
@@ -94,7 +94,7 @@ function buildAuthUI(){
   wrap.addEventListener("click",function(e){if(e.target===wrap)closeAuth();});
   $("authSubmit").addEventListener("click",submitAuth);
   $("authSwitch").addEventListener("click",function(){
-    authMode=authMode==="signin"?"signup":"signin";paintAuth();$("authEmail").focus();
+    authMode=authMode==="signin"?"signup":"signin";paintAuth();
   });
   $("authGoogle").addEventListener("click",googleSignIn);
   $("authForgot").addEventListener("click",function(){
@@ -131,7 +131,7 @@ function paintAuth(){
 function openAuth(which){
   authMode=which||"signin";
   paintAuth();$("authWrap").hidden=false;authOpen=true;
-  setTimeout(function(){try{$("authEmail").focus();}catch(e){}},60);
+  // deliberately no autofocus: a programmatic focus can stop iOS offering to save the login
 }
 function closeAuth(){var w=$("authWrap");if(w)w.hidden=true;authOpen=false;var p=$("authPass");if(p)p.value="";}
 function setAuthError(msg){var e=$("authError");if(e)e.textContent=msg||"";}
@@ -252,6 +252,7 @@ function openAccountSheet(){
   wrap.appendChild(card);document.body.appendChild(wrap);
   card.querySelector("#accountEmail").textContent=user?user.email:"";
   var stEl=card.querySelector("#accountStatus");if(stEl)stEl.textContent=statusLine();
+  injectEyeCSS();addEyeToggles(card);
   var uidEl=card.querySelector("#accountUid");uidEl.textContent=user?user.uid:"";
   card.querySelector("#accountUidCopy").addEventListener("click",function(){
     var uid=user?user.uid:"";if(!uid)return;
@@ -529,11 +530,31 @@ function renderPendingFile(){
   host.append(del,send);
   host._fill=fill;host._bar=bar;
 }
+var encodeWorker=null;
+function getEncodeWorker(){
+  if(encodeWorker)return encodeWorker;
+  var src="self.onmessage=function(e){var bytes=new Uint8Array(e.data.buffer);var total=bytes.length;var parts=[];var SLICE=196608;var i=0;function step(){var end=Math.min(total,i+SLICE);var s='';var CH=8192;for(var j=i;j<end;j+=CH){s+=String.fromCharCode.apply(null,bytes.subarray(j,Math.min(end,j+CH)));}parts.push(btoa(s));i=end;self.postMessage({type:'progress',done:i,total:total});if(i<total){setTimeout(step,0);}else{self.postMessage({type:'done',b64:parts.join('')});}}step();};";
+  encodeWorker=new Worker(URL.createObjectURL(new Blob([src],{type:"text/javascript"})));
+  return encodeWorker;
+}
+function base64InWorker(buffer,onProgress){
+  return new Promise(function(res,rej){
+    var w=getEncodeWorker();
+    var t0=performance.now();
+    w.onmessage=function(e){
+      var d=e.data;
+      if(d.type==="progress"){ if(onProgress)onProgress(d.done/d.total); }
+      else if(d.type==="done"){ window.__lastEncodeMs=Math.round(performance.now()-t0); res(d.b64); }
+    };
+    w.onerror=function(err){ rej(err); };
+    w.postMessage({buffer:buffer},[buffer]);
+  });
+}
 async function uploadAttachment(info,onProgress){
   if(!db||!user) throw {code:"unavailable"};
   var fileId="f"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-  var dataUrl=await fileReader(info.blob);
-  var base64=String(dataUrl).split(",")[1]||"";
+  var buffer=await info.blob.arrayBuffer();
+  var base64=await base64InWorker(buffer,function(p){ if(onProgress)onProgress(p*0.45); });
   var chunks=Math.max(1,Math.ceil(base64.length/CHUNK_BYTES));
   await db.doc(TEAM+"/files/"+fileId).set({
     name:info.name,size:info.size,type:info.type,isImage:!!info.isImage,chunks:chunks,
@@ -541,7 +562,7 @@ async function uploadAttachment(info,onProgress){
   });
   for(var i=0;i<chunks;i++){
     await db.doc(TEAM+"/files/"+fileId+"/chunks/"+String(i).padStart(4,"0")).set({data:base64.slice(i*CHUNK_BYTES,(i+1)*CHUNK_BYTES)});
-    if(onProgress)onProgress((i+1)/chunks);
+    if(onProgress)onProgress(0.45+0.55*((i+1)/chunks));
   }
   return {fileId:fileId,name:info.name,size:info.size,type:info.type,isImage:!!info.isImage,chunks:chunks};
 }
@@ -619,6 +640,19 @@ function renderAttachment(bubble,ref){
 
 /* ---------- custom glass audio player ---------- */
 var audioPool={};
+function injectEyeCSS(){
+  if(document.getElementById("tsEyeCSS"))return;
+  var st=document.createElement("style");st.id="tsEyeCSS";
+  st.textContent=".pw-wrap{position:relative;display:block}"+
+    ".pw-eye{position:absolute;top:50%;right:10px;transform:translateY(-50%);width:28px;height:28px;padding:0;"+
+    "display:flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;"+
+    "border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:rgba(255,255,255,.75);"+
+    "-webkit-tap-highlight-color:transparent}"+
+    ".pw-eye svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7}"+
+    ".pw-eye.on{color:#5be3b0;border-color:rgba(91,227,176,.45)}"+
+    ".pw-wrap input{padding-right:44px}";
+  document.head.appendChild(st);
+}
 function injectPlayerCSS(){
   if(document.getElementById("tsPlayerCSS"))return;
   var st=document.createElement("style");st.id="tsPlayerCSS";
@@ -874,6 +908,34 @@ function isRecording(){
   var bar=document.getElementById("recBar");
   return !!(bar&&bar.classList.contains("on"));
 }
+function addEyeToggles(root){
+  var scope=root||document;
+  var inputs=scope.querySelectorAll('input[type="password"]');
+  for(var i=0;i<inputs.length;i++){
+    (function(inp){
+      if(inp.dataset.eye)return;
+      inp.dataset.eye="1";
+      var wrap=document.createElement("span");wrap.className="pw-wrap";
+      inp.parentNode.insertBefore(wrap,inp);
+      wrap.appendChild(inp);
+      var b=document.createElement("button");b.type="button";b.className="pw-eye";
+      b.setAttribute("aria-label",L("إظهار الباسورد","Show password"));
+      b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5 5.5 12 5.5 22.5 12 22.5 12 19 18.5 12 18.5 1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>';
+      b.addEventListener("click",function(ev){
+        ev.preventDefault();ev.stopPropagation();
+        var target=wrap.querySelector("input");
+        if(!target)return;
+        var s1=target.selectionStart,s2=target.selectionEnd;
+        var showing=target.type==="text";
+        target.type=showing?"password":"text";
+        b.classList.toggle("on",!showing);
+        b.setAttribute("aria-label",showing?L("إظهار الباسورد","Show password"):L("إخفاء الباسورد","Hide password"));
+        try{target.focus();target.setSelectionRange(s1,s2);}catch(e){}
+      });
+      wrap.appendChild(b);
+    })(inputs[i]);
+  }
+}
 function readyForWrites(){ return !user || (!!db && connState==="online"); }
 function paintComposer(){
   var send=document.getElementById("sendMessage");
@@ -893,7 +955,7 @@ function capInputs(){
   if(gi&&!gi.getAttribute("maxlength"))gi.setAttribute("maxlength","500");
 }
 async function boot(){
-  buildAuthUI();accountChip();addAttachButton();hooks();capInputs();paintComposer();paintBadges();
+  buildAuthUI();accountChip();addAttachButton();hooks();capInputs();paintComposer();paintBadges();injectEyeCSS();addEyeToggles(document);
   try{
     if(!window.firebase){
       await loadScript(SDK+"firebase-app-compat.js");

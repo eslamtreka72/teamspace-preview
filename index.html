@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v34 -->
+<!-- build v35 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -406,6 +406,32 @@ input,textarea,select,[contenteditable="true"],.rename-input{-webkit-user-select
 .attach-fail{font-size:11px;opacity:.7}
 .cloud-empty{opacity:.6;font-size:12.5px;text-align:center;padding:26px 10px}
 @media(max-width:760px){.account-chip{height:30px;font-size:11px;padding:0 10px}.auth-card{padding:18px}}
+</style>
+<style id="safeAreaCSS">
+/* iOS notch and home indicator: the gradient paints the whole screen, and the
+   app's own padding keeps content clear of the notch and the indicator. */
+@supports (padding: env(safe-area-inset-top)){
+  html,body{background:radial-gradient(120% 120% at 30% 0%,#0d4a41 0%,#08252b 52%,#061117 100%);background-color:#061117}
+  .app{
+    padding-top:calc(env(safe-area-inset-top,0px) + 14px);
+    padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px);
+    padding-left:calc(env(safe-area-inset-left,0px) + 14px);
+    padding-right:calc(env(safe-area-inset-right,0px) + 14px);
+    height:100vh;height:100dvh;
+  }
+  .head{padding-top:0}
+  .composer{padding-bottom:0}
+}
+@media (max-width:820px){
+  @supports (padding: env(safe-area-inset-top)){
+    .app{
+      padding-top:calc(env(safe-area-inset-top,0px) + 10px);
+      padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+      padding-left:calc(env(safe-area-inset-left,0px) + 10px);
+      padding-right:calc(env(safe-area-inset-right,0px) + 10px);
+    }
+  }
+}
 </style>
 </head>
 <body data-me="إسلام عز">
@@ -1395,7 +1421,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=34"></script>
+<script src="./cloud.js?v=35"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
