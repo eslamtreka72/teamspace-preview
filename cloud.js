@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v44";
-var BUILD_ID="b44-2348";
+var BUILD="v45";
+var BUILD_ID="b45-1209";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -766,6 +766,7 @@ function hooks(){
         return;
       }
       input.value="";
+      input.dispatchEvent(new Event('input',{bubbles:true}));
       sendMessageCloud(text).then(function(){var f=$("feed");if(f)f.scrollTop=f.scrollHeight;})
         .catch(function(err){
           if(input)input.value=text;

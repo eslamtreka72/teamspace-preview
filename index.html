@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v44 -->
+<!-- build v45 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -474,6 +474,21 @@ html,body{overscroll-behavior:none}
   .card{transition:none}
   .card:hover,.card:active{transform:none}
 }
+/* composer: roomy auto-growing writing box that fits the screen */
+.composer{box-sizing:border-box;width:100%;max-width:100%}
+.composer .box{box-sizing:border-box;width:100%;max-width:100%;height:auto;min-height:48px;align-items:flex-end;gap:6px;padding:6px;border-radius:24px}
+#messageInput{flex:1 1 auto;min-width:0;width:auto;box-sizing:border-box;resize:none;overflow-y:auto;max-height:124px;padding:7px 10px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:16px;line-height:1.35;opacity:1;-webkit-appearance:none;appearance:none}
+#messageInput::placeholder{color:var(--text);opacity:.5}
+.composer .mic,.composer .send{flex:0 0 auto;height:36px;min-height:36px;padding:0 12px}
+.composer .attach-btn{flex:0 0 36px;width:36px;padding:0}
+.composer .recbar{flex:1 1 auto;min-width:0}
+.app{height:var(--appH,100dvh)}
+html.kb-open .composer{padding-bottom:8px}
+@media(max-width:760px){
+  #startRecording{width:38px;padding:0}
+  #startRecording span{display:none}
+  .composer .send{padding:0 14px}
+}
 </style>
 </head>
 <body data-me="إسلام عز">
@@ -548,8 +563,8 @@ html,body{overscroll-behavior:none}
       <div class="composer">
         <div class="pending" id="pendingClip" hidden></div>
         <div class="box">
-          <input id="messageInput" class="ph" type="text" placeholder="اكتب رسالة…" aria-label="اكتب رسالة…" autocomplete="off" enterkeyhint="send">
-          <button class="mic" id="startRecording" type="button"><svg class="mic-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="12" rx="3"/><path d="M6.5 11.5v.5a5.5 5.5 0 0 0 11 0v-.5M12 17.5v3M9 20.5h6"/></svg><span data-i18n="voice">فويس</span></button>
+          <textarea id="messageInput" class="ph" rows="1" placeholder="اكتب رسالة…" aria-label="اكتب رسالة…" autocomplete="off" enterkeyhint="send"></textarea>
+          <button class="mic" id="startRecording" type="button" aria-label="فويس"><svg class="mic-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="12" rx="3"/><path d="M6.5 11.5v.5a5.5 5.5 0 0 0 11 0v-.5M12 17.5v3M9 20.5h6"/></svg><span data-i18n="voice">فويس</span></button>
           <div class="recbar" id="recBar">
             <span class="rec-dot"></span>
             <span class="rec-label" id="recLabel">جاري التسجيل</span>
@@ -1287,6 +1302,7 @@ function sendChatMessage(){
     return;
   }
   input.value='';
+  input.dispatchEvent(new Event('input',{bubbles:true}));
   renderProject();
   const nextInput=document.getElementById('messageInput');
   if(nextInput) nextInput.focus();
@@ -1494,12 +1510,33 @@ function goToSection(filter){
 document.querySelectorAll('#nav .item').forEach(it=>it.addEventListener('click',()=>goToSection(it.dataset.filter)));
 
 document.getElementById('sendMessage').addEventListener('click',()=>sendChatMessage());
+function resizeMessageInput(){
+  const input=document.getElementById('messageInput');
+  if(!input) return;
+  input.style.height='auto';
+  input.style.height=Math.min(input.scrollHeight,124)+'px';
+}
+document.addEventListener('input',event=>{
+  if(event.target&&event.target.id==='messageInput') resizeMessageInput();
+});
 document.getElementById('messageInput').addEventListener('keydown',event=>{
-  if(event.key==='Enter'){
+  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
     event.preventDefault();
     sendChatMessage();
   }
 });
+resizeMessageInput();
+if(window.visualViewport){
+  const vv=window.visualViewport;
+  const syncKeyboard=()=>{
+    const kb=window.innerHeight-vv.height>80;
+    document.documentElement.classList.toggle('kb-open',kb);
+    if(kb) document.documentElement.style.setProperty('--appH',vv.height+'px');
+    else document.documentElement.style.removeProperty('--appH');
+  };
+  vv.addEventListener('resize',syncKeyboard);
+  syncKeyboard();
+}
 
 /* ---------- glow: behind content, stops when idle, off with reduced motion ---------- */
 (function(){
@@ -1524,7 +1561,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=44"></script>
+<script src="./cloud.js?v=45"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
