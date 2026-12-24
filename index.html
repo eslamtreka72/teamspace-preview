@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v11 -->
+<!-- build v12 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -240,6 +240,57 @@ html[dir=rtl] .back-icon{transform:scaleX(-1)}
 .send{border:0;appearance:none;font-family:inherit;white-space:nowrap}
 .send:focus-visible,.box .ph:focus-visible{outline:2px solid rgba(123,243,198,.8);outline-offset:2px}
 @media(max-width:760px){.local-note{font-size:10px;padding:2px 0 6px;margin-bottom:7px}}
+/* ---------- v12 ---------- */
+.demo-side{display:none}
+@media(max-width:760px){
+  .demo-side{display:inline-flex;align-self:center;margin:0 auto 9px;height:22px;padding:0 9px;font-size:9.5px}
+}
+.context-menu{min-width:174px;padding:8px;border-radius:18px;gap:2px;
+  background:linear-gradient(160deg,rgba(24,48,57,.92),rgba(11,27,33,.94));
+  -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  border:1px solid rgba(255,255,255,.16);box-shadow:0 22px 48px rgba(0,0,0,.5);
+  transform-origin:top center;animation:menuIn .17s var(--smooth)}
+@keyframes menuIn{from{opacity:0;transform:scale(.94) translateY(-5px)}to{opacity:1;transform:none}}
+.context-menu button{height:40px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:12px;font-size:13px;color:var(--text)}
+.context-menu button svg{width:17px;height:17px;flex:0 0 17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.context-menu .menu-delete{color:#ffb3b8}
+.recbar{display:none;align-items:center;gap:9px;flex:1;min-width:0}
+.recbar.on{display:flex}
+[hidden]{display:none!important}
+@keyframes recBar{from{height:5px}to{height:24px}}
+.rec-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#ff6b6b;animation:recPulse 1.6s ease-out infinite}
+@keyframes recPulse{0%{box-shadow:0 0 0 0 rgba(255,107,107,.5)}70%{box-shadow:0 0 0 9px rgba(255,107,107,0)}100%{box-shadow:0 0 0 0 rgba(255,107,107,0)}}
+.rec-label{font-size:11px;opacity:.7;white-space:nowrap}
+.rec-time{font-size:12.5px;font-variant-numeric:tabular-nums;min-width:34px}
+.rec-wave{display:flex;align-items:center;justify-content:center;gap:2.5px;height:26px;flex:1;min-width:0;overflow:hidden}
+.rec-wave span{width:3px;height:5px;border-radius:2px;background:linear-gradient(180deg,#7bf3c6,#35d698);transition:height .09s linear}
+.rec-stop{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.12);transition:transform .22s var(--press)}
+.rec-stop:active{transform:scale(.92)}
+.rec-stop i{width:11px;height:11px;border-radius:3px;background:var(--accent);display:block}
+.pending{display:flex;align-items:center;gap:9px;margin-bottom:8px;padding:8px 10px;border-radius:18px;
+  background:linear-gradient(160deg,rgba(70,227,168,.14),rgba(255,255,255,.05));border:1px solid rgba(70,227,168,.3);
+  box-shadow:0 10px 26px rgba(0,0,0,.22);animation:menuIn .2s var(--smooth)}
+.pending[hidden]{display:none}
+.pending .pwave{display:flex;align-items:center;gap:2px;height:22px;flex:1;min-width:0;overflow:hidden}
+.pending .pwave span{width:2.5px;border-radius:2px;background:rgba(243,250,250,.5)}
+.pending .ptime{font-size:11.5px;opacity:.75;font-variant-numeric:tabular-nums}
+.pending button{border:0;cursor:pointer;font:inherit;display:grid;place-items:center;flex:0 0 auto}
+.pending .pplay{width:32px;height:32px;border-radius:50%;background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a;font-size:12px}
+.pending .pdel{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.10);border:1px solid var(--stroke);color:var(--text);font-size:15px}
+.pending .psend{height:30px;border-radius:15px;padding:0 14px;background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a;font-weight:650;font-size:12.5px}
+.panel-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:transparent;border:0;color:inherit;font:inherit;padding:0;cursor:pointer;text-align:start}
+.panel-chev{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--stroke);background:rgba(255,255,255,.07);transition:transform .25s var(--smooth)}
+.panel-chev svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.project.open .panel-chev{transform:rotate(180deg)}
+.panel-body{display:none;margin-top:10px}
+.project.open .panel-body{display:block}
+.goal-add{display:flex;align-items:center;gap:6px;margin-top:9px}
+.goal-add input{flex:1;min-width:0;height:32px;border-radius:11px;border:1px dashed rgba(255,255,255,.26);background:rgba(0,0,0,.18);color:var(--text);font:inherit;font-size:12.5px;padding:0 10px;outline:none}
+.goal-add input:focus{border-color:rgba(70,227,168,.6)}
+.goal-add button{height:32px;width:32px;flex:0 0 32px;border-radius:11px;border:0;background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a;font-size:19px;line-height:1;cursor:pointer}
+.idea-title{display:block;color:var(--text);font-weight:600;min-height:1.6em}
+.card.static{cursor:default}.card.static:hover{transform:none;border-color:var(--stroke)}.card.static:active{transform:none}
 </style>
 </head>
 <body data-me="إسلام عز">
@@ -248,6 +299,7 @@ html[dir=rtl] .back-icon{transform:scaleX(-1)}
 <div class="app">
   <aside class="side">
     <div class="brand brand-wordmark" aria-label="Creativity Team"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C5CFF"/><stop offset=".55" stop-color="#22C7E6"/><stop offset="1" stop-color="#37E6A0"/></linearGradient></defs><rect x="6" y="6" width="708" height="168" rx="42" fill="#10131f" stroke="#ffffff" stroke-opacity=".22"/><circle cx="86" cy="90" r="44" fill="url(#g)"/><path d="M104 66a30 30 0 1 0 0 48" fill="none" stroke="#0b0e18" stroke-width="13" stroke-linecap="round"/><path d="M72 90h34" stroke="#0b0e18" stroke-width="11" stroke-linecap="round"/><text x="152" y="98" font-family="Inter,Arial,sans-serif" font-size="54" font-weight="800" fill="#ffffff">Creativity <tspan fill="url(#g)">Team</tspan></text><text x="155" y="132" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="600" letter-spacing="5" fill="#aeb8d8">CREATE · CHAT · BUILD</text></svg></div>
+    <div class="demo demo-side" id="demoSide">معاينة · بيانات تجريبية</div>
     <nav class="nav" id="nav">
       <div class="item active" data-filter="all"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="t" data-i18n="navAll">عام</span><span class="count" id="n-all">0</span></div>
       <div class="item" data-filter="work"><svg viewBox="0 0 24 24"><path d="M3 7h18v12H3zM8 7V5h8v2"/></svg><span class="t" data-i18n="navWork">شغل</span><span class="count" id="n-work">0</span></div>
@@ -288,25 +340,40 @@ html[dir=rtl] .back-icon{transform:scaleX(-1)}
     <section class="view" id="viewProj">
       <div class="local-note" data-i18n="localNotice">معاينة محلية: الرسايل مش هتوصل للتيم</div>
       <div class="project" id="panel">
-        <div class="phead">
-          <div>
-            <div class="ptitle" id="ptitle">—</div>
-            <div class="pmeta" id="pmeta">—</div>
-          </div>
-          <div class="pmeta"><b id="pct" style="color:var(--accent)">0%</b></div>
-        </div>
+        <button class="panel-toggle" id="panelToggle" type="button" aria-expanded="false" aria-controls="panelBody">
+          <span style="min-width:0">
+            <span class="ptitle" id="ptitle">—</span>
+            <span class="pmeta" id="pmeta">—</span>
+          </span>
+          <span style="display:flex;align-items:center;gap:8px;flex:0 0 auto">
+            <b id="pct" style="color:var(--accent);font-size:12.5px">0%</b>
+            <span class="panel-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9.5 12 15.5 18 9.5"/></svg></span>
+          </span>
+        </button>
         <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="barfill"></i></div>
-        <div class="steps" id="steps"></div>
-        <div class="tasks" id="tasks"></div>
-        <div class="plog" id="plog"></div>
+        <div class="panel-body" id="panelBody">
+          <div class="steps" id="steps"></div>
+          <div class="tasks" id="tasks"></div>
+          <div class="goal-add">
+            <input id="goalInput" type="text" maxlength="120" placeholder="هدف جديد…" aria-label="هدف جديد" autocomplete="off">
+            <button id="goalAdd" type="button" aria-label="إضافة هدف">+</button>
+          </div>
+          <div class="plog" id="plog"></div>
+        </div>
       </div>
       <div class="feed" id="feed"></div>
       <div class="composer">
+        <div class="pending" id="pendingClip" hidden></div>
         <div class="box">
           <input id="messageInput" class="ph" type="text" placeholder="اكتب رسالة…" aria-label="اكتب رسالة…" autocomplete="off" enterkeyhint="send">
           <button class="mic" id="startRecording" type="button"><svg class="mic-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="12" rx="3"/><path d="M6.5 11.5v.5a5.5 5.5 0 0 0 11 0v-.5M12 17.5v3M9 20.5h6"/></svg><span data-i18n="voice">فويس</span></button>
-          <span class="recording-indicator" id="recordingIndicator" hidden></span>
-          <button class="stop-recording" id="stopRecording" type="button" hidden>■ إيقاف</button>
+          <div class="recbar" id="recBar">
+            <span class="rec-dot"></span>
+            <span class="rec-label" id="recLabel">جاري التسجيل</span>
+            <span class="rec-time" id="recTime">0:00</span>
+            <div class="rec-wave" id="recWave"></div>
+            <button class="rec-stop" id="stopRecording" type="button" aria-label="إيقاف التسجيل"><i></i></button>
+          </div>
           <button class="send" id="sendMessage" type="button" data-i18n="send">إرسال</button>
         </div>
       </div>
@@ -379,17 +446,36 @@ const PROJECTS=[
 
 // Dynamic projects and ideas are kept separate from the built-in project fixtures.
 const CUSTOM_KEY='teamspace.custom.v1';
-let customState={projects:[],ideas:[],trash:[],names:{}};
+let customState={projects:[],ideas:[],trash:[],names:{},goals:{}};
 try{
   const raw=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'{}');
-  if(raw&&typeof raw==='object') customState={projects:Array.isArray(raw.projects)?raw.projects:[],ideas:Array.isArray(raw.ideas)?raw.ideas:[],trash:Array.isArray(raw.trash)?raw.trash:[],names:raw.names&&typeof raw.names==='object'?raw.names:{}};
-}catch(e){customState={projects:[],ideas:[],trash:[],names:{}};}
+  if(raw&&typeof raw==='object') customState={projects:Array.isArray(raw.projects)?raw.projects:[],ideas:Array.isArray(raw.ideas)?raw.ideas:[],trash:Array.isArray(raw.trash)?raw.trash:[],names:raw.names&&typeof raw.names==='object'?raw.names:{},goals:raw.goals&&typeof raw.goals==='object'?raw.goals:{}};
+}catch(e){customState={projects:[],ideas:[],trash:[],names:{},goals:{}};}
 PROJECTS.push(...customState.projects,...customState.ideas);
 function saveCustom(){try{localStorage.setItem(CUSTOM_KEY,JSON.stringify(customState));return true;}catch(e){return false;}}
 function makeId(prefix){return prefix+'-'+(crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));}
 let editingId=null,menuTargetId=null;
 function isTrashed(id){return customState.trash.includes(id);}
-function projectName(p){const override=customState.names[p.id];if(typeof override==='string')return override;if(override&&typeof override==='object')return pick(override);return pick({ar:p.ar,en:p.en});}
+function firstText(){
+  for(let i=0;i<arguments.length;i++){
+    const v=arguments[i];
+    if(typeof v==='string'&&v.trim())return v.trim();
+    if(v&&typeof v==='object'){
+      const t=pick(v);
+      if(typeof t==='string'&&t.trim())return t.trim();
+    }
+  }
+  return '';
+}
+function projectName(p){
+  if(!p||typeof p!=='object')return T('ideaUntitled');
+  const override=customState.names[p.id];
+  const base=(typeof override==='string'&&override.trim())?override.trim():(override&&typeof override==='object')?pick(override):'';
+  const found=firstText(base,p.ar,p.en,p.title,p.text,p.name,p.label,p.value,p.body,p.caption,p.content);
+  if(found)return found;
+  const fromMsgs=Array.isArray(p.msgs)&&p.msgs[0]?firstText(p.msgs[0].text):'';
+  return fromMsgs||T('ideaUntitled');
+}
 function activeProjects(){return PROJECTS.filter(p=>!isTrashed(p.id));}
 function updateCounts(){
   const live=activeProjects();
@@ -400,14 +486,22 @@ function updateCounts(){
   document.getElementById('n-trash').textContent=customState.trash.length;
 }
 function hideCardMenu(){const menu=document.getElementById('cardMenu');if(menu){menu.hidden=true;menu.innerHTML='';}menuTargetId=null;}
+const MENU_ICONS={
+  edit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5h4l9.5-9.5-4-4-9.5 9.5v4Z"/><path d="M14.5 5.5 18.5 9.5"/></svg>',
+  del:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10 11.5v5M14 11.5v5"/></svg>'
+};
 function showCardMenu(id,x,y){
   const menu=document.getElementById('cardMenu');menuTargetId=id;menu.innerHTML='';
-  const edit=document.createElement('button');edit.type='button';edit.className='menu-edit';edit.textContent=T('menuEdit');edit.setAttribute('role','menuitem');
+  const edit=document.createElement('button');edit.type='button';edit.className='menu-edit';edit.setAttribute('role','menuitem');
+  edit.innerHTML=MENU_ICONS.edit;const editLabel=document.createElement('span');editLabel.textContent=T('menuEdit');edit.appendChild(editLabel);
   edit.addEventListener('click',event=>{event.stopPropagation();const target=menuTargetId;hideCardMenu();startInlineRename(target);});
-  const del=document.createElement('button');del.type='button';del.className='menu-delete';del.textContent=T('menuDelete');del.setAttribute('role','menuitem');
+  const del=document.createElement('button');del.type='button';del.className='menu-delete';del.setAttribute('role','menuitem');
+  del.innerHTML=MENU_ICONS.del;const delLabel=document.createElement('span');delLabel.textContent=T('menuDelete');del.appendChild(delLabel);
   del.addEventListener('click',event=>{event.stopPropagation();const target=menuTargetId;hideCardMenu();deleteCard(target);});
   menu.append(edit,del);menu.hidden=false;
-  const width=170,height=84,pad=8;menu.style.left=Math.max(pad,Math.min(x,innerWidth-width-pad))+'px';menu.style.top=Math.max(pad,Math.min(y,innerHeight-height-pad))+'px';
+  const pad=10,box=menu.getBoundingClientRect(),width=box.width||180,height=box.height||96;
+  menu.style.left=Math.max(pad,Math.min(x,innerWidth-width-pad))+'px';
+  menu.style.top=Math.max(pad,Math.min(y,innerHeight-height-pad))+'px';
 }
 function attachCardMenu(card,p,onActivate){
   card.classList.add('menu-enabled');let timer=null,longPressed=false,startX=0,startY=0;
@@ -486,20 +580,20 @@ const DECISIONS=[
 const dict={
  en:{brand:'Creativity Team',tag:'work + ideas + decisions',navAll:'General',navWork:'Projects',navDec:'Decisions',navIdeas:'Ideas',navTrash:'Trash',
      live:'Connected — replies in seconds',ph:'Write a message…',voice:'Voice',send:'Send',localNotice:'Local preview: messages do not reach the team',
-     homeSub:'Your projects — tap one to open its chat',back:'Back',prog:'Project progress',demo:'Preview · sample data',
+     homeSub:'Your projects and where each stands — open chats from the Projects tab',back:'Back',prog:'Project progress',demo:'Preview · sample data',
      openTasks:n=>n+' open tasks',allDone:'all done',lastMsg:'last message',menuEdit:'Edit',menuDelete:'Delete',renameLabel:'Rename item',trashTitle:'Deleted items',emptyTrash:'Trash is empty',restore:'Restore',restoreHint:'Tap an item to restore it.',newProject:'New project',newIdea:'New idea',emptyIdeas:'No ideas yet. Add one to start its chat.',
      createProject:'Create a project',createIdea:'Create an idea',ideaLabel:'Idea',projectLabel:'Project name',save:'Save',cancel:'Cancel',done:'Done',createError:'Could not save. Please try again.',
      recording:'Recording',stop:'Stop',micDenied:'Microphone access was denied. Allow microphone access in your browser settings, then try again.',
      micUnsupported:'Voice recording is not available in this browser.',micError:'Could not start recording. Check microphone permission and try again.',
-     saveAudioError:'Could not save this voice message on this device. Please try again.',play:'Play voice message',pause:'Pause voice message'},
+     saveAudioError:'Could not save this voice message on this device. Please try again.',play:'Play voice message',pause:'Pause voice message',pendingFirst:'Send or delete the recorded clip first.',goalNew:'New goal…',goalAdd:'Add goal',stopRecordingAria:'Stop recording',ideaUntitled:'Idea'},
  ar:{brand:'Creativity Team',tag:'شغل + أفكار + قرارات',navAll:'عام',navWork:'المشاريع',navDec:'قرارات',navIdeas:'أفكار',navTrash:'المحذوفات',
      live:'الاتصال شغال — الرد في ثواني',ph:'اكتب رسالة…',voice:'فويس',send:'إرسال',localNotice:'معاينة محلية: الرسايل مش هتوصل للتيم',
-     homeSub:'مشاريعك — دوس على أي مشروع يفتحلك الشات بتاعه',back:'رجوع',prog:'تقدّم المشروع',demo:'معاينة · بيانات تجريبية',
+     homeSub:'مشاريعك ووصلت لغاية فين — الشات بيتفتح من تاب المشاريع',back:'رجوع',prog:'تقدّم المشروع',demo:'معاينة · بيانات تجريبية',
      openTasks:n=>n+' مهام مفتوحة',allDone:'خلصت كلها',lastMsg:'آخر رسالة',menuEdit:'تعديل',menuDelete:'حذف',renameLabel:'اسم العنصر',trashTitle:'المحذوفات',emptyTrash:'مفيش عناصر محذوفة.',restore:'استرجاع',restoreHint:'اضغط على العنصر عشان ترجعه.',newProject:'مشروع جديد',newIdea:'فكرة جديدة',emptyIdeas:'مفيش أفكار لسه. ضيف فكرة عشان تبدأ شاتها.',
      createProject:'إنشاء مشروع',createIdea:'إنشاء فكرة',ideaLabel:'الفكرة',projectLabel:'اسم المشروع',save:'حفظ',cancel:'إلغاء',done:'اتنفذت',createError:'ما قدرناش نحفظ. جرّب تاني.',
      recording:'جاري التسجيل',stop:'إيقاف',micDenied:'مقدرناش نوصل للميكروفون. اسمح للمتصفح باستخدامه من الإعدادات وجرب تاني.',
      micUnsupported:'تسجيل الصوت مش متاح في المتصفح ده.',micError:'التسجيل ما بدأش. راجع إذن الميكروفون وجرب تاني.',
-     saveAudioError:'ما قدرناش نحفظ الرسالة الصوتية على الجهاز. جرّب تاني.',play:'تشغيل الرسالة الصوتية',pause:'إيقاف الرسالة الصوتية'}
+     saveAudioError:'ما قدرناش نحفظ الرسالة الصوتية على الجهاز. جرّب تاني.',play:'تشغيل الرسالة الصوتية',pause:'إيقاف الرسالة الصوتية',pendingFirst:'ابعت الرسالة الصوتية اللي سجلتها أو امسحها الأول.',goalNew:'هدف جديد…',goalAdd:'إضافة هدف',stopRecordingAria:'إيقاف التسجيل',ideaUntitled:'فكرة'}
 };
 const LANG_KEY='teamspace.language.v1';
 let lang='ar';
@@ -546,8 +640,9 @@ const saveChatState=()=>{
 };
 const me=document.body.dataset.me||'—';
 const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} };
-const projPct=p=>{ const t=p.tasks.length; if(!t) return 0; const d=p.tasks.filter(x=>state[x.id]&&state[x.id].d).length; return Math.round(d/t*100); };
-const projDone=p=>p.tasks.filter(x=>state[x.id]&&state[x.id].d).length;
+const allTasks=p=>{const extra=Array.isArray(customState.goals[p.id])?customState.goals[p.id]:[];return [...(p.tasks||[]),...extra];};
+const projPct=p=>{ const t=allTasks(p).length; if(!t) return 0; const d=allTasks(p).filter(x=>state[x.id]&&state[x.id].d).length; return Math.round(d/t*100); };
+const projDone=p=>allTasks(p).filter(x=>state[x.id]&&state[x.id].d).length;
 function fmtTime(iso){ const d=iso?new Date(iso):new Date();
   try{ return d.toLocaleTimeString(lang==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return d.toTimeString().slice(0,5); } }
 
@@ -568,11 +663,70 @@ async function deleteAudioClip(id){try{const db=await openAudioDb();await new Pr
 function formatDuration(ms){const total=Math.max(0,Math.floor((Number(ms)||0)/1000));return Math.floor(total/60)+':'+String(total%60).padStart(2,'0');}
 function showRecordingStatus(message){const el=document.getElementById('recordingStatus');el.textContent=message;if(message){clearTimeout(showRecordingStatus.timer);showRecordingStatus.timer=setTimeout(()=>{if(!recording)el.textContent='';},5000);}}
 let recorder=null,recordingStream=null,recordingChunks=[],recordingStartedAt=0,recordingProjectId=null,recordingTimer=null,recording=false;
-function updateRecordingLabel(){if(!recording)return;const elapsed=formatDuration(Date.now()-recordingStartedAt);const indicator=document.getElementById('recordingIndicator');indicator.textContent='● '+T('recording')+' '+elapsed;}
+let audioCtx=null,analyser=null,waveRaf=null,waveLevels=[];
+let pendingClip=null;
+const WAVE_BARS=24;
+function buildWaveBars(){
+  const wave=document.getElementById('recWave');
+  if(!wave||wave.childElementCount)return;
+  for(let i=0;i<WAVE_BARS;i++){const bar=document.createElement('span');wave.appendChild(bar);}
+}
+function setWaveLevels(level){
+  const bars=document.getElementById('recWave').children;
+  waveLevels.unshift(level);
+  if(waveLevels.length>Math.ceil(WAVE_BARS/2))waveLevels.pop();
+  const mid=(bars.length-1)/2;
+  for(let i=0;i<bars.length;i++){
+    const v=waveLevels[Math.round(Math.abs(i-mid))];
+    bars[i].style.height=(v===undefined?5:5+Math.round(v*21))+'px';
+  }
+}
+function startWaveLoop(){
+  const buffer=new Uint8Array(analyser.fftSize);
+  const tick=()=>{
+    analyser.getByteTimeDomainData(buffer);
+    let sum=0;
+    for(let i=0;i<buffer.length;i++){const x=(buffer[i]-128)/128;sum+=x*x;}
+    setWaveLevels(Math.min(1,Math.sqrt(sum/buffer.length)*3.2));
+    waveRaf=requestAnimationFrame(tick);
+  };
+  tick();
+}
+function startFallbackWave(){
+  const bars=document.getElementById('recWave').children;
+  for(let i=0;i<bars.length;i++){
+    bars[i].style.animation='recBar .78s ease-in-out '+(i*0.055).toFixed(2)+'s infinite alternate';
+  }
+}
+function stopWaveLoop(){
+  if(waveRaf){cancelAnimationFrame(waveRaf);waveRaf=null;}
+  const bars=document.getElementById('recWave').children;
+  for(let i=0;i<bars.length;i++){bars[i].style.animation='';bars[i].style.height='5px';}
+  waveLevels=[];
+}
+function teardownAudio(){
+  if(waveRaf){cancelAnimationFrame(waveRaf);waveRaf=null;}
+  analyser=null;
+  if(audioCtx){try{audioCtx.close();}catch(e){}audioCtx=null;}
+}
+function updateRecordingLabel(){
+  if(!recording)return;
+  const elapsed=Date.now()-recordingStartedAt;
+  document.getElementById('recTime').textContent=formatDuration(elapsed);
+}
+function setRecordingUI(on){
+  document.getElementById('recBar').classList.toggle('on',on);
+  document.getElementById('messageInput').hidden=on;
+  document.getElementById('startRecording').hidden=on;
+  document.getElementById('sendMessage').hidden=on;
+  document.getElementById('recLabel').textContent=T('recording');
+  if(!on)stopWaveLoop();
+}
 async function startRecording(){
   if(recording)return;
   showRecordingStatus('');
   if(!current)return;
+  if(pendingClip&&pendingClip.projectId===current.id){showRecordingStatus(T('pendingFirst'));return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==='undefined'){showRecordingStatus(T('micUnsupported'));return;}
   try{
     recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});
@@ -582,12 +736,20 @@ async function startRecording(){
     recorder=new MediaRecorder(recordingStream,options);recordingChunks=[];recordingProjectId=current.id;recordingStartedAt=Date.now();recording=true;
     recorder.addEventListener('dataavailable',event=>{if(event.data&&event.data.size)recordingChunks.push(event.data);});
     recorder.addEventListener('stop',finishRecording,{once:true});recorder.start();
-    document.getElementById('startRecording').disabled=true;
-    document.getElementById('recordingIndicator').hidden=false;
-    document.getElementById('stopRecording').hidden=false;document.getElementById('stopRecording').textContent='■ '+T('stop');
-    updateRecordingLabel();recordingTimer=setInterval(updateRecordingLabel,250);
+    buildWaveBars();setWaveLevels(0);setRecordingUI(true);updateRecordingLabel();
+    recordingTimer=setInterval(updateRecordingLabel,250);
+    try{
+      const Ctx=window.AudioContext||window.webkitAudioContext;
+      if(!Ctx)throw new Error('no audio context');
+      audioCtx=new Ctx();
+      analyser=audioCtx.createAnalyser();analyser.fftSize=1024;
+      audioCtx.createMediaStreamSource(recordingStream).connect(analyser);
+      if(audioCtx.state==='suspended')await audioCtx.resume();
+      startWaveLoop();
+    }catch(e){startFallbackWave();}
   }catch(error){
     if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;
+    teardownAudio();setRecordingUI(false);
     const denied=error&&(error.name==='NotAllowedError'||error.name==='PermissionDeniedError'||error.name==='SecurityError');
     showRecordingStatus(denied?T('micDenied'):T('micError'));
   }
@@ -595,22 +757,71 @@ async function startRecording(){
 function stopRecording(){if(recorder&&recording&&recorder.state!=='inactive'){try{recorder.stop();}catch(e){showRecordingStatus(T('micError'));}}}
 async function finishRecording(){
   const target=recordingProjectId,durationMs=Math.max(0,Date.now()-recordingStartedAt),type=(recordingChunks[0]&&recordingChunks[0].type)||(recorder&&recorder.mimeType)||'audio/webm';
-  const chunks=recordingChunks;recordingChunks=[];if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;clearInterval(recordingTimer);recordingTimer=null;
-  document.getElementById('startRecording').disabled=false;document.getElementById('recordingIndicator').hidden=true;document.getElementById('stopRecording').hidden=true;document.getElementById('recordingIndicator').textContent='';
+  const chunks=recordingChunks;recordingChunks=[];if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;
+  clearInterval(recordingTimer);recordingTimer=null;teardownAudio();setRecordingUI(false);
+  document.getElementById('recTime').textContent='0:00';
   if(!chunks.length){showRecordingStatus(T('micError'));return;}
-  const blob=new Blob(chunks,{type}),audioId=makeId('audio');
+  const blob=new Blob(chunks,{type});
+  setPendingClip({blob,durationMs,mimeType:blob.type,projectId:target,url:URL.createObjectURL(blob)});
+}
+function setPendingClip(clip){
+  if(pendingClip&&pendingClip.url)URL.revokeObjectURL(pendingClip.url);
+  pendingClip=clip;
+  if(clip&&clip.url===undefined)pendingClip.url=URL.createObjectURL(clip.blob);
+  renderPending();
+}
+function clearPendingClip(){
+  if(pendingClip&&pendingClip.url)URL.revokeObjectURL(pendingClip.url);
+  pendingClip=null;renderPending();
+}
+function renderPending(){
+  const host=document.getElementById('pendingClip');if(!host)return;
+  host.innerHTML='';
+  const mic=document.getElementById('startRecording');
+  const visible=!!(pendingClip&&current&&pendingClip.projectId===current.id);
+  if(!visible){host.hidden=true;if(mic&&!recording)mic.hidden=false;return;}
+  host.hidden=false;
+  if(mic)mic.hidden=true;
+  const feedEl=document.getElementById('feed');
+  if(feedEl)requestAnimationFrame(()=>{feedEl.scrollTop=feedEl.scrollHeight;});
+  const clip=pendingClip;
+  const play=document.createElement('button');play.type='button';play.className='pplay';play.textContent='▶';play.setAttribute('aria-label',T('play'));
+  const wave=document.createElement('div');wave.className='pwave';
+  const seed=Math.max(8,Math.round((clip.durationMs||3000)/380));
+  for(let i=0;i<20;i++){const bar=document.createElement('span');bar.style.height=(5+((seed*(i+3))%13))+'px';wave.appendChild(bar);}
+  const time=document.createElement('span');time.className='ptime';time.textContent=formatDuration(clip.durationMs);
+  const del=document.createElement('button');del.type='button';del.className='pdel';del.textContent='✕';del.setAttribute('aria-label',T('menuDelete'));
+  const send=document.createElement('button');send.type='button';send.className='psend';send.textContent=T('send');
+  const audio=new Audio(clip.url);audio.preload='metadata';
+  const resetPlay=()=>{play.textContent='▶';play.setAttribute('aria-label',T('play'));};
+  play.addEventListener('click',async()=>{
+    if(audio.paused){try{await audio.play();play.textContent='Ⅱ';play.setAttribute('aria-label',T('pause'));}catch(e){showRecordingStatus(T('saveAudioError'));}}
+    else{audio.pause();resetPlay();}
+  });
+  audio.addEventListener('timeupdate',()=>{time.textContent=formatDuration(Math.max(0,(audio.duration-audio.currentTime)*1000)||0);});
+  audio.addEventListener('ended',()=>{resetPlay();time.textContent=formatDuration(clip.durationMs);});
+  del.addEventListener('click',()=>{try{audio.pause();}catch(e){}clearPendingClip();});
+  send.addEventListener('click',()=>{try{audio.pause();}catch(e){}sendPendingClip();});
+  host.append(play,wave,time,del,send);
+}
+async function sendPendingClip(){
+  if(!pendingClip)return;
+  const clip=pendingClip,target=clip.projectId;
+  const audioId=makeId('audio');
   const previous=Array.isArray(chatState[target])?chatState[target]:[];
-  const message={who:'me',member:'eslam',name:MEMBERS.eslam.name,audioId,durationMs,mimeType:blob.type,createdAt:new Date().toISOString()};
+  const message={who:'me',member:'eslam',name:MEMBERS.eslam.name,audioId,durationMs:clip.durationMs,mimeType:clip.mimeType,createdAt:new Date().toISOString()};
   try{
-    await putAudioClip(audioId,blob);chatState[target]=previous.concat(message);
+    await putAudioClip(audioId,clip.blob);
+    chatState[target]=previous.concat(message);
     if(!saveChatState()){chatState[target]=previous;await deleteAudioClip(audioId);throw new Error('chat metadata could not be saved');}
-    showRecordingStatus('');if(current&&current.id===target)renderProject();
+    clearPendingClip();
+    if(current&&current.id===target)renderProject();
   }catch(error){showRecordingStatus(T('saveAudioError'));}
 }
 
 /* ---------- list screens ---------- */
 const SECTION_META={
-  home:{title:{ar:'عام',en:'General'}, sub:{ar:'المشاريع اللي احنا شغالين عليها ووصلت لغاية فين',en:'The projects we are working on and where each one stands'}},
+  home:{title:{ar:'عام',en:'General'}, sub:{ar:'مشاريعك ووصلت لغاية فين — الشات بيتفتح من تاب المشاريع',en:'Your projects and where each stands — open chats from the Projects tab'}},
   work:{title:{ar:'شغل',en:'Work'}, sub:{ar:'دوس على مشروع يفتحلك الشات بتاعه',en:'Tap a project to open its own chat'}},
   decisions:{title:{ar:'قرارات',en:'Decisions'}, sub:{ar:'القرارات اللي خدناها في كل مشروع',en:'The decisions we took on each project'}},
   ideas:{title:{ar:'أفكار',en:'Ideas'}, sub:{ar:'اكتب فكرة وخلي لها شات لوحدها',en:'Create an idea and give it its own chat'}},
@@ -654,12 +865,13 @@ function renderList(){
     updateCounts();updateListAction();return;
   }
   const list=section==='work'?live.filter(p=>p.tag==='work'):live.filter(p=>p.tag!=='ideas');
+  const opensChat=section!=='home';
   list.forEach(p=>{
-    const pct=projPct(p),done=projDone(p),open=p.tasks.length-done;const el=document.createElement('div');el.className='card';
+    const pct=projPct(p),done=projDone(p),open=allTasks(p).length-done;const el=document.createElement('div');el.className='card'+(opensChat?'':' static');
     el.appendChild(nameEditor(p,'cname'));
     const desc=document.createElement('div');desc.className='cdesc';desc.setAttribute('dir','auto');desc.textContent=pick({ar:p.arD||'',en:p.enD||''});
     const bar=document.createElement('div');bar.className='cbar';const fill=document.createElement('i');fill.style.width=pct+'%';bar.appendChild(fill);
-    const foot=document.createElement('div');foot.className='cfoot';const pctEl=document.createElement('span');pctEl.className='cpct';pctEl.textContent=pct+'%';const taskEl=document.createElement('span');taskEl.textContent=open?T('openTasks')(open):T('allDone');const stack=document.createElement('span');stack.className='cavs';stack.append(createAvatar('eslam','cav me','span'),createAvatar('instinct','cav ag','span'),createAvatar('muse','cav','span'));foot.append(pctEl,taskEl,stack);el.append(desc,bar,foot);attachCardMenu(el,p,()=>openProject(p.id));box.appendChild(el);
+    const foot=document.createElement('div');foot.className='cfoot';const pctEl=document.createElement('span');pctEl.className='cpct';pctEl.textContent=pct+'%';const taskEl=document.createElement('span');taskEl.textContent=open?T('openTasks')(open):T('allDone');const stack=document.createElement('span');stack.className='cavs';stack.append(createAvatar('eslam','cav me','span'),createAvatar('instinct','cav ag','span'),createAvatar('muse','cav','span'));foot.append(pctEl,taskEl,stack);el.append(desc,bar,foot);attachCardMenu(el,p,opensChat?()=>openProject(p.id):null);box.appendChild(el);
   });
   updateCounts();updateListAction();
 }
@@ -705,6 +917,7 @@ function idFor(name){ return name==='proj'?'viewProj':name==='dec'?'viewDec':'vi
 function openProject(id){
   current=PROJECTS.find(p=>p.id===id); if(!current) return;
   view='proj';document.getElementById('listAdd').hidden=true;showView('proj');
+  setGoalsOpen(false);
   renderProject();
   requestAnimationFrame(()=>{const feed=document.getElementById('feed');if(feed) feed.scrollTop=feed.scrollHeight;});
 }
@@ -764,6 +977,24 @@ function sendChatMessage(){
   if(feed) feed.scrollTop=feed.scrollHeight;
 }
 
+let goalsOpen=false;
+function setGoalsOpen(open){
+  goalsOpen=!!open;
+  const panel=document.getElementById('panel'),toggle=document.getElementById('panelToggle');
+  if(!panel||!toggle)return;
+  panel.classList.toggle('open',goalsOpen);
+  toggle.setAttribute('aria-expanded',goalsOpen?'true':'false');
+}
+function addGoal(){
+  const p=current,input=document.getElementById('goalInput');if(!p||!input)return;
+  const value=input.value.trim();if(!value){input.focus();return;}
+  const goal={id:makeId('goal'),ar:value,en:value};
+  const list=Array.isArray(customState.goals[p.id])?customState.goals[p.id]:[];
+  customState.goals[p.id]=list.concat(goal);
+  if(!saveCustom()){customState.goals[p.id]=list;showRecordingStatus(T('createError'));return;}
+  input.value='';renderProject();setGoalsOpen(true);
+  const next=document.getElementById('goalInput');if(next)next.focus();
+}
 function renderProject(){
   const p=current; if(!p) return;
   document.getElementById('htitle').textContent=projectName(p);
@@ -772,6 +1003,7 @@ function renderProject(){
 
   const steps=document.getElementById('steps');
   steps.innerHTML='';
+  steps.hidden=!(p.steps&&p.steps.length);
   p.steps.forEach(s=>{
     const d=document.createElement('div');
     d.className='step'+(s.done?' done':'');
@@ -781,7 +1013,7 @@ function renderProject(){
 
   const tasks=document.getElementById('tasks');
   tasks.innerHTML='';
-  p.tasks.forEach(t=>{
+  allTasks(p).forEach(t=>{
     const row=document.createElement('div'); row.className='task';
     const inp=document.createElement('input'); inp.type='checkbox'; inp.id=t.id;
     const lab=document.createElement('label'); lab.setAttribute('for',t.id); lab.setAttribute('dir','auto');
@@ -839,11 +1071,12 @@ function renderProject(){
   });
   feed.scrollTop=feed.scrollHeight;
   requestAnimationFrame(()=>{feed.scrollTop=feed.scrollHeight;});
+  renderPending();
   paintProgress();
 }
 function paintProgress(){
   const p=current; if(!p) return;
-  const total=p.tasks.length, done=projDone(p), pct=projPct(p), open=total-done;
+  const total=allTasks(p).length, done=projDone(p), pct=projPct(p), open=total-done;
   document.getElementById('pct').textContent=pct+'%';
   document.getElementById('barfill').style.width=pct+'%';
   document.getElementById('bar').setAttribute('aria-valuenow',pct);
@@ -863,12 +1096,15 @@ function applyLang(){
   document.documentElement.dir = lang==='ar'?'rtl':'ltr';
   document.querySelectorAll('[data-i18n]').forEach(el=>{ const v=T(el.dataset.i18n); if(typeof v==='string') el.textContent=v; });
   document.getElementById('lang').textContent = lang==='ar'?'EN':'ع';
-  const dm=document.getElementById('demo'); if(dm) dm.textContent=T('demo');
+  ['demo','demoSide'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=T('demo');});
   const messageInput=document.getElementById('messageInput');
   if(messageInput){messageInput.placeholder=T('ph');messageInput.setAttribute('aria-label',T('ph'));}
   document.getElementById('back').setAttribute('aria-label',T('back'));
-  const stop=document.getElementById('stopRecording');if(stop)stop.textContent='■ '+T('stop');
-  const indicator=document.getElementById('recordingIndicator');if(indicator&&recording)updateRecordingLabel();
+  const recLabel=document.getElementById('recLabel');if(recLabel)recLabel.textContent=T('recording');
+  const stopBtn=document.getElementById('stopRecording');if(stopBtn)stopBtn.setAttribute('aria-label',T('stopRecordingAria'));
+  const goalInput=document.getElementById('goalInput');if(goalInput){goalInput.placeholder=T('goalNew');goalInput.setAttribute('aria-label',T('goalNew'));}
+  const goalAddBtn=document.getElementById('goalAdd');if(goalAddBtn)goalAddBtn.setAttribute('aria-label',T('goalAdd'));
+  const toggle=document.getElementById('panelToggle');if(toggle)toggle.setAttribute('aria-label',T('prog'));
   if(view==='proj') renderProject();
   else if(view==='dec') renderDecision();
   else renderSection();
@@ -881,6 +1117,9 @@ function toggleLanguage(){
 document.getElementById('lang').addEventListener('click',toggleLanguage);
 document.getElementById('lang').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleLanguage();}});
 document.getElementById('back').addEventListener('click',()=>{if(recording)stopRecording();goBack();});
+document.getElementById('panelToggle').addEventListener('click',()=>setGoalsOpen(!goalsOpen));
+document.getElementById('goalAdd').addEventListener('click',addGoal);
+document.getElementById('goalInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addGoal();}});
 document.getElementById('startRecording').addEventListener('click',startRecording);
 document.getElementById('stopRecording').addEventListener('click',stopRecording);
 document.getElementById('closeCreate').addEventListener('click',closeCreate);
