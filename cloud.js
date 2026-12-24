@@ -156,11 +156,33 @@ function openAccountSheet(){
   var card=el("div","auth-card account-card");
   card.innerHTML='<div class="auth-logo">Creativity <b>Team</b></div><h2>حسابك</h2>'+
     '<p class="auth-sub" id="accountEmail" dir="ltr"></p>'+
+    '<div class="uid-box">'+
+      '<div class="uid-label">'+L("معرّف الحساب (UID)","Account ID (UID)")+'</div>'+
+      '<div class="uid-value" id="accountUid" dir="ltr"></div>'+
+      '<button class="uid-copy" id="accountUidCopy" type="button">'+L("نسخ","Copy")+'</button>'+
+    '</div>'+
+    '<p class="auth-note">'+L("ابعت المعرّف ده لميوز عشان يتحط في قواعد التيم.","Send this ID so it can be added to the team rules.")+'</p>'+
     '<p class="auth-note">'+L("الشات والأهداف بتتحفظ في تيم واحد ومشتركة مع الأعضاء التلاتة.","Chat and goals are stored once for the team and shared by all three members.")+'</p>'+
     '<button class="auth-submit" id="accountOut" type="button">'+L("تسجيل الخروج","Sign out")+'</button>'+
     '<button class="auth-skip" id="accountClose" type="button">'+L("رجوع","Back")+'</button>';
   wrap.appendChild(card);document.body.appendChild(wrap);
   card.querySelector("#accountEmail").textContent=user?user.email:"";
+  var uidEl=card.querySelector("#accountUid");uidEl.textContent=user?user.uid:"";
+  card.querySelector("#accountUidCopy").addEventListener("click",function(){
+    var uid=user?user.uid:"";if(!uid)return;
+    var done=function(){loud(L("اتنسخ المعرّف","ID copied"));};
+    var fallback=function(){
+      try{
+        var range=document.createRange();range.selectNodeContents(uidEl);
+        var sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+        if(document.execCommand("copy")){done();return;}
+      }catch(e){}
+      loud(L("اضغط مطوّل على المعرّف وانسخه","Long-press the ID and copy it"));
+    };
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(uid).then(done).catch(fallback);
+    }else fallback();
+  });
   wrap.addEventListener("click",function(e){if(e.target===wrap)wrap.remove();});
   card.querySelector("#accountClose").addEventListener("click",function(){wrap.remove();});
   card.querySelector("#accountOut").addEventListener("click",function(){

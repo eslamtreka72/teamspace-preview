@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v16 -->
+<!-- build v17 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -366,6 +366,12 @@ input,textarea,select,[contenteditable="true"],.rename-input{-webkit-user-select
 .auth-skip{width:100%;height:38px;margin-top:8px;border-radius:14px;border:1px solid var(--stroke);
   background:rgba(255,255,255,.06);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
 .auth-note{margin:12px 0 0;font-size:10.5px;line-height:1.6;opacity:.55}
+.uid-box{margin:0 0 12px;padding:11px 12px;border-radius:16px;background:rgba(0,0,0,.24);border:1px solid var(--stroke);position:relative}
+.uid-label{font-size:11px;opacity:.7;margin-bottom:6px}
+.uid-value{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.5;word-break:break-all;
+  -webkit-user-select:text;user-select:text;-webkit-touch-callout:default;padding-inline-end:58px}
+.uid-copy{position:absolute;inset-inline-end:10px;top:10px;height:28px;border-radius:14px;padding:0 11px;
+  border:1px solid rgba(70,227,168,.45);background:rgba(70,227,168,.14);color:var(--accent);font:inherit;font-size:11.5px;cursor:pointer}
 .attach-btn{width:34px;padding:0;flex:0 0 34px}
 .pending-file{padding:8px 10px;position:relative}
 .pending-thumb{width:46px;height:46px;border-radius:12px;object-fit:cover;flex:0 0 46px}
