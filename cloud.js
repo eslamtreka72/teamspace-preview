@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v50";
-var BUILD_ID="b50-1248";
+var BUILD="v51";
+var BUILD_ID="b51-1112";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -447,6 +447,8 @@ function feedList(){return (cloudMsgs[current.id]||[]).concat(pendingCloudMsgs[c
 /* which team member wrote this message: by UID first, then by the name on the message */
 var MEMBER_BY_UID={
   "RnD6wLIPLQcg3VyNbPZRBTUPGyO2":"eslam",
+  "addpSJzyTSYSl2pxTk1rn8kt4nF3":"eslam",
+  "AnEXalJYEpTTxGW3d0JAMs0gqcn1":"muse",
   "ebqT2A0BHxbR77DSYHAGOqw7klZ2":"instinct"
 };
 function memberForUid(uid,name){
