@@ -290,7 +290,7 @@ function openAccountSheet(){
 }
 function noteFor(state){
   var note=document.querySelector(".local-note");
-  if(note)note.textContent=state==="cloud"
+  if(note)note.textContent=(state==="cloud"&&db)
     ? L("متصل بالتيم — الرسايل والأهداف بتوصل للكل","Connected to the team — messages and goals reach everyone")
     : L("معاينة محلية: الرسايل مش هتوصل للتيم","Local preview: messages do not reach the team");
   var pill=$("cloudPill");
@@ -350,11 +350,13 @@ function watchProject(id){
     },function(err){loud(errText(err));});
 }
 function addGoalCloud(projectId,text){
+  if(!db||!user) return Promise.reject({code:"unavailable"});
   return db.collection(TEAM+"/projects/"+projectId+"/goals").add({
     text:text,done:false,deleted:false,createdBy:user.uid,createdByName:displayName(),createdAt:stamp()
   });
 }
 function sendMessageCloud(text){
+  if(!db||!user) return Promise.reject({code:"unavailable"});
   return db.collection(TEAM+"/projects/"+current.id+"/messages").add({
     text:text,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:null
   });
@@ -458,6 +460,7 @@ function renderPendingFile(){
   host._fill=fill;host._bar=bar;
 }
 async function uploadAttachment(info,onProgress){
+  if(!db||!user) throw {code:"unavailable"};
   var fileId="f"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   var dataUrl=await fileReader(info.blob);
   var base64=String(dataUrl).split(",")[1]||"";
@@ -522,6 +525,12 @@ function renderAttachment(bubble,ref){
     box.appendChild(img);
     img.addEventListener("load",function(){var f=document.getElementById("feed");if(f)f.scrollTop=f.scrollHeight;});
     fetchAttachmentBlob(ref).then(function(u){img.src=u;}).catch(function(e){box.appendChild(el("div","attach-fail",L("الصورة مش راضية تحمل","Image failed to load")));console.error(e);});
+  }else if((ref.type||"").indexOf("audio/")===0){
+    var au=el("audio","attach-audio");au.controls=true;au.preload="metadata";
+    au.style.maxWidth="100%";au.style.width="240px";box.appendChild(au);
+    fetchAttachmentBlob(ref).then(function(u){au.src=u;}).catch(function(e){
+      box.appendChild(el("div","attach-fail",L("التسجيل مش راضي يحمل","Recording failed to load")));console.error(e);
+    });
   }else{
     var row=el("div","attach-file");
     row.appendChild(el("div","attach-icon","📄"));
@@ -550,7 +559,7 @@ function hooks(){
     try{
       if(mode==="cloud"&&user&&current)renderCloudFeed($("feed"));
       var note=document.querySelector(".local-note");
-      if(note)note.textContent=(mode==="cloud"&&user)
+      if(note)note.textContent=(mode==="cloud"&&user&&db)
         ? L("متصل بالتيم — الرسايل والأهداف بتوصل للكل","Connected to the team — messages and goals reach everyone")
         : L("معاينة محلية: الرسايل مش هتوصل للتيم","Local preview: messages do not reach the team");
     }catch(e){console.error(e);}
@@ -610,6 +619,7 @@ function hooks(){
   sendPendingClip=async function(){
     if(mode==="cloud"&&user&&current&&pendingClip){
       var clip=pendingClip;
+      if(clip.blob&&clip.blob.size>MAX_FILE){loud(L("التسجيل أكبر من ٢ ميجا — سجّل مقطع أقصر","The recording is over 2 MB — record a shorter clip"));return;}
       try{
         var vref=await uploadAttachment({blob:clip.blob,name:"voice-"+Date.now().toString(36)+".webm",size:clip.blob.size,type:clip.mimeType||"audio/webm",isImage:false},null);
         await db.collection(TEAM+"/projects/"+current.id+"/messages").add({text:"",authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:vref});
