@@ -6,7 +6,14 @@
 <title>Creativity Team | Preview</title>
 <meta name="application-name" content="Creativity Team">
 <meta name="apple-mobile-web-app-title" content="Creativity Team">
-<!-- build v8 -->
+<meta name="theme-color" content="#10131f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./ct-icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
+<!-- build v11 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -167,6 +174,18 @@ bdi{unicode-bidi:isolate}
 .create-dialog label{display:block;margin:2px 0 7px;opacity:.8}.create-dialog textarea{width:100%;resize:vertical;min-height:86px;border-radius:14px;border:1px solid var(--stroke);background:rgba(255,255,255,.06);color:var(--text);padding:12px;font:inherit;outline:none}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.recording-indicator{color:#ff7272;font-size:12px;font-variant-numeric:tabular-nums}.stop-recording{height:30px;border-radius:15px;padding:0 12px;background:#8e2f3a;color:white;border:0;font:inherit;cursor:pointer}.recording-status{position:fixed;z-index:21;inset:auto 16px 14px auto;margin:0;padding:8px 12px;border-radius:12px;background:#10242b;border:1px solid var(--stroke);font-size:12px}.recording-status:empty{display:none}
 .voice{display:flex;align-items:center;gap:10px}.voice .play{border:0;cursor:pointer;flex:0 0 32px}.voice audio{display:none}
+
+.brand-wordmark{min-width:0;display:flex;align-items:center;justify-content:flex-start}
+.brand-wordmark svg{display:block;width:170px;height:auto;max-width:100%;overflow:visible}
+.person-chip{gap:6px}.chip-avatar{width:16px;height:16px;border-radius:50%;object-fit:cover;display:block;flex:0 0 16px}
+.back-icon,.mic-icon{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html[dir=rtl] .back-icon{transform:scaleX(-1)}
+.mic{display:flex;align-items:center;justify-content:center;gap:7px}
+.context-menu{position:fixed;z-index:40;min-width:148px;display:flex;flex-direction:column;gap:4px;padding:7px;border-radius:15px;background:rgba(10,25,31,.96);border:1px solid var(--stroke);box-shadow:var(--shadow);backdrop-filter:blur(18px)}
+.context-menu[hidden]{display:none}.context-menu button{height:34px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--text);font:inherit;text-align:start;cursor:pointer}.context-menu button:hover,.context-menu button:focus-visible{background:rgba(255,255,255,.10);outline:none}.context-menu .menu-delete{color:#ffb0b0}
+.card.menu-enabled{-webkit-touch-callout:none;user-select:none}.rename-row{display:flex;align-items:center;gap:6px;min-width:0}.rename-input{min-width:0;flex:1;height:32px;border-radius:10px;border:1px solid rgba(70,227,168,.55);background:rgba(0,0,0,.22);color:var(--text);font:inherit;padding:0 9px;outline:none}.rename-actions{display:flex;gap:5px}.rename-actions button{height:29px;padding:0 9px;border-radius:14px;font-size:11px}
+.trash-card{cursor:pointer}.trash-hint{font-size:11px;opacity:.6;margin-top:7px}.trash-restore{margin-inline-start:auto}
+@media(max-width:760px){.brand-wordmark svg{width:152px}.context-menu{min-width:154px}}
 @media (max-width:760px){
   .app{flex-direction:column;padding:10px;gap:10px}
   .side{width:auto;flex:0 0 auto;border-radius:22px;padding:10px 12px}
@@ -223,17 +242,18 @@ bdi{unicode-bidi:isolate}
 @media(max-width:760px){.local-note{font-size:10px;padding:2px 0 6px;margin-bottom:7px}}
 </style>
 </head>
-<body data-me="إسلام">
+<body data-me="إسلام عز">
 <div id="glow"></div>
 <div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
 <div class="app">
   <aside class="side">
-    <div class="brand" aria-label="Creativity Team"><div class="logo" aria-hidden="true">CT</div><div><b data-i18n="brand">كرييتيفيتي تيم</b><span data-i18n="tag">شغل + أفكار + قرارات</span></div></div>
+    <div class="brand brand-wordmark" aria-label="Creativity Team"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C5CFF"/><stop offset=".55" stop-color="#22C7E6"/><stop offset="1" stop-color="#37E6A0"/></linearGradient></defs><rect x="6" y="6" width="708" height="168" rx="42" fill="#10131f" stroke="#ffffff" stroke-opacity=".22"/><circle cx="86" cy="90" r="44" fill="url(#g)"/><path d="M104 66a30 30 0 1 0 0 48" fill="none" stroke="#0b0e18" stroke-width="13" stroke-linecap="round"/><path d="M72 90h34" stroke="#0b0e18" stroke-width="11" stroke-linecap="round"/><text x="152" y="98" font-family="Inter,Arial,sans-serif" font-size="54" font-weight="800" fill="#ffffff">Creativity <tspan fill="url(#g)">Team</tspan></text><text x="155" y="132" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="600" letter-spacing="5" fill="#aeb8d8">CREATE · CHAT · BUILD</text></svg></div>
     <nav class="nav" id="nav">
       <div class="item active" data-filter="all"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="t" data-i18n="navAll">عام</span><span class="count" id="n-all">0</span></div>
       <div class="item" data-filter="work"><svg viewBox="0 0 24 24"><path d="M3 7h18v12H3zM8 7V5h8v2"/></svg><span class="t" data-i18n="navWork">شغل</span><span class="count" id="n-work">0</span></div>
       <div class="item" data-filter="decisions"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg><span class="t" data-i18n="navDec">قرارات</span><span class="count" id="n-dec">0</span></div>
       <div class="item" data-filter="ideas"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg><span class="t" data-i18n="navIdeas">أفكار</span><span class="count" id="n-ideas">0</span></div>
+      <div class="item" data-filter="trash"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg><span class="t" data-i18n="navTrash">المحذوفات</span><span class="count" id="n-trash">0</span></div>
     </nav>
     <div class="side-foot"><span class="dot"></span><span data-i18n="live">الاتصال شغال — الرد في ثواني</span></div>
   </aside>
@@ -241,7 +261,7 @@ bdi{unicode-bidi:isolate}
   <main class="main">
     <div class="head">
       <div class="hleft">
-        <button class="back" id="back" aria-label="back">↩</button>
+        <button class="back" id="back" aria-label="back"><svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5M8.5 12H19"/></svg></button>
         <div style="min-width:0">
           <h1 id="htitle">عام</h1>
           <div class="sub" id="hsub">—</div>
@@ -251,8 +271,9 @@ bdi{unicode-bidi:isolate}
         <button class="list-add" id="listAdd" type="button" hidden><span aria-hidden="true">+</span><span id="listAddLabel">مشروع جديد</span></button>
         <div class="demo" id="demo">معاينة · بيانات تجريبية</div>
         <div class="lang" id="lang" role="button" tabindex="0" aria-label="عربي / English">EN</div>
-        <div class="chip"><i></i> Instinct</div>
-        <div class="chip"><i></i> Muse</div>
+        <div class="chip person-chip"><img class="chip-avatar" src="avatar-eslam.jpg" alt=""><span>Eslam Ezz</span></div>
+        <div class="chip person-chip"><img class="chip-avatar" src="instinct-logo.png" alt=""><span>Instinct</span></div>
+        <div class="chip person-chip"><img class="chip-avatar" src="muse-logo.png" alt=""><span>Muse</span></div>
       </div>
     </div>
 
@@ -283,7 +304,7 @@ bdi{unicode-bidi:isolate}
       <div class="composer">
         <div class="box">
           <input id="messageInput" class="ph" type="text" placeholder="اكتب رسالة…" aria-label="اكتب رسالة…" autocomplete="off" enterkeyhint="send">
-          <button class="mic" id="startRecording" type="button" data-i18n="voice">🎙 فويس</button>
+          <button class="mic" id="startRecording" type="button"><svg class="mic-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="12" rx="3"/><path d="M6.5 11.5v.5a5.5 5.5 0 0 0 11 0v-.5M12 17.5v3M9 20.5h6"/></svg><span data-i18n="voice">فويس</span></button>
           <span class="recording-indicator" id="recordingIndicator" hidden></span>
           <button class="stop-recording" id="stopRecording" type="button" hidden>■ إيقاف</button>
           <button class="send" id="sendMessage" type="button" data-i18n="send">إرسال</button>
@@ -300,29 +321,30 @@ bdi{unicode-bidi:isolate}
     <div class="dialog-actions"><button id="cancelCreate" class="dbtn" type="button"></button><button id="saveCreate" class="dbtn primary" type="button"></button></div>
   </div>
 </div>
+<div class="context-menu" id="cardMenu" role="menu" hidden></div>
 <p class="recording-status" id="recordingStatus" role="status" aria-live="polite"></p>
 
 <script>
 /* ---------- data ---------- */
 // Set photo to a data URI or a relative image filename beside index.html.
 const MEMBERS={
-  eslam:{name:{ar:'إسلام',en:'Eslam'},initial:'إ',photo:'avatar-eslam.jpg'},
+  eslam:{name:{ar:'إسلام عز',en:'Eslam Ezz'},initial:'إ',photo:'avatar-eslam.jpg'},
   instinct:{name:{ar:'Instinct',en:'Instinct'},initial:'I',photo:'instinct-logo.png'},
   muse:{name:{ar:'Muse',en:'Muse'},initial:'M',photo:'muse-logo.png'}
 };
 
 const PROJECTS=[
  {id:'masaahtna', tag:'work',
-  ar:'كرييتيفيتي تيم', en:'Creativity Team',
+  ar:'Creativity Team', en:'Creativity Team',
   arD:'موقع شغل خاص بينا، أسرع من سلاك، وكل مشروع فيه شات لوحده.', enD:'A private work space, faster than Slack, each project with its own chat.',
   steps:[{ar:'تصميم الواجهة',en:'UI design',done:true},{ar:'قياسات Transfer Market',en:'Transfer Market metrics',done:true},{ar:'الشات اللحظي',en:'Realtime chat',done:false},{ar:'الفويس + النص',en:'Voice + transcript',done:false},{ar:'صلاحيات الدخول',en:'Access rules',done:false}],
   tasks:[{id:'m1',ar:'تحديد أسماء القنوات',en:'Confirm channel names'},
          {id:'m2',ar:'تحديد مين يدخل المعاينة',en:'Decide who joins the preview'},
          {id:'m3',ar:'مراجعة الأمان (Muse)',en:'Security review (Muse)'}],
   msgs:[
-   {who:'me',name:{ar:'إسلام',en:'Eslam'},av:'إ',text:{ar:'عايزين نبدأ الموقع النهاردة — التصميم يبقى زي Transfer Market.',en:"Let's start the site today — design like Transfer Market."}},
-   {who:'agent',name:{ar:'Instinct',en:'Instinct'},av:'I',text:{ar:'تمام — قست الألوان والمسافات من ملفات المود نفسه، وبنيت المعاينة على القياسات دي.',en:'Done — I measured colours and spacing from the mod files and built the preview on those numbers.'},status:{ar:'شافها إسلام ✓✓',en:'Seen by Eslam'}},
-   {who:'me',name:{ar:'إسلام · فويس',en:'Eslam · voice'},av:'إ',voice:'0:27',text:{ar:'«عايز الرد يبقى في نفس اللحظة… خلّوا كل واحد بأدواته يساعد التاني.»',en:'«I want replies in the same moment… each of you helps with his own tools.»'}},
+   {who:'me',name:{ar:'إسلام عز',en:'Eslam Ezz'},av:'إ',text:{ar:'عايزين نبدأ الموقع النهاردة — التصميم يبقى زي Transfer Market.',en:"Let's start the site today — design like Transfer Market."}},
+   {who:'agent',name:{ar:'Instinct',en:'Instinct'},av:'I',text:{ar:'تمام — قست الألوان والمسافات من ملفات المود نفسه، وبنيت المعاينة على القياسات دي.',en:'Done — I measured colours and spacing from the mod files and built the preview on those numbers.'},status:{ar:'شافها إسلام عز ✓✓',en:'Seen by Eslam Ezz'}},
+   {who:'me',name:{ar:'إسلام عز · فويس',en:'Eslam Ezz · voice'},av:'إ',voice:'0:27',text:{ar:'«عايز الرد يبقى في نفس اللحظة… خلّوا كل واحد بأدواته يساعد التاني.»',en:'«I want replies in the same moment… each of you helps with his own tools.»'}},
    {who:'agent',name:{ar:'Muse',en:'Muse'},av:'M',blue:true,text:{ar:'الرد اللحظي بين الناس جوه الموقع لحظي فعلًا — وردودي أنا بتيجي في التشيك اللي بعدها.',en:'Realtime between people inside the app is instant — my replies come on the next check.'},status:{ar:'لسه ما اتشافتش',en:'Not seen yet'}}
   ]},
  {id:'adco', tag:'work',
@@ -332,8 +354,8 @@ const PROJECTS=[
   tasks:[{id:'a1',ar:'رفع فواتير النهاردة',en:"Upload today's invoices"},
          {id:'a2',ar:'تحديث تارجت المندوبين',en:'Update the reps targets'}],
   msgs:[
-   {who:'me',name:{ar:'إسلام',en:'Eslam'},av:'إ',text:{ar:'الفواتير النهاردة اترفعت؟',en:"Today's invoices — uploaded?"}},
-   {who:'agent',name:{ar:'Instinct',en:'Instinct'},av:'I',text:{ar:'١٧ فاتورة اترفعت، وفاضل ٣ مستنيين التأكيد.',en:'17 uploaded, 3 waiting on confirmation.'},status:{ar:'شافها إسلام ✓✓',en:'Seen by Eslam'}}
+   {who:'me',name:{ar:'إسلام عز',en:'Eslam Ezz'},av:'إ',text:{ar:'الفواتير النهاردة اترفعت؟',en:"Today's invoices — uploaded?"}},
+   {who:'agent',name:{ar:'Instinct',en:'Instinct'},av:'I',text:{ar:'١٧ فاتورة اترفعت، وفاضل ٣ مستنيين التأكيد.',en:'17 uploaded, 3 waiting on confirmation.'},status:{ar:'شافها إسلام عز ✓✓',en:'Seen by Eslam Ezz'}}
   ]},
  {id:'ez', tag:'work',
   ar:'EZ PLAYES', en:'EZ PLAYES',
@@ -342,7 +364,7 @@ const PROJECTS=[
   tasks:[{id:'e1',ar:'شورت النهاردة',en:"Today's short"},
          {id:'e2',ar:'مراجعة عنوان الشورت',en:'Review the short title'}],
   msgs:[
-   {who:'me',name:{ar:'إسلام',en:'Eslam'},av:'إ',text:{ar:'شورت النهاردة اترفع؟',en:"Is today's short up?"}},
+   {who:'me',name:{ar:'إسلام عز',en:'Eslam Ezz'},av:'إ',text:{ar:'شورت النهاردة اترفع؟',en:"Is today's short up?"}},
    {who:'agent',name:{ar:'Instinct',en:'Instinct'},av:'I',text:{ar:'مرفوع خاص — مستني موافقتك قبل ما يبقى عام.',en:'Uploaded private — waiting for your OK before it goes public.'},status:{ar:'لسه ما اتشافتش',en:'Not seen yet'}}
   ]},
  {id:'quran', tag:'decisions',
@@ -357,14 +379,85 @@ const PROJECTS=[
 
 // Dynamic projects and ideas are kept separate from the built-in project fixtures.
 const CUSTOM_KEY='teamspace.custom.v1';
-let customState={projects:[],ideas:[]};
+let customState={projects:[],ideas:[],trash:[],names:{}};
 try{
   const raw=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'{}');
-  if(raw&&typeof raw==='object') customState={projects:Array.isArray(raw.projects)?raw.projects:[],ideas:Array.isArray(raw.ideas)?raw.ideas:[]};
-}catch(e){customState={projects:[],ideas:[]};}
+  if(raw&&typeof raw==='object') customState={projects:Array.isArray(raw.projects)?raw.projects:[],ideas:Array.isArray(raw.ideas)?raw.ideas:[],trash:Array.isArray(raw.trash)?raw.trash:[],names:raw.names&&typeof raw.names==='object'?raw.names:{}};
+}catch(e){customState={projects:[],ideas:[],trash:[],names:{}};}
 PROJECTS.push(...customState.projects,...customState.ideas);
 function saveCustom(){try{localStorage.setItem(CUSTOM_KEY,JSON.stringify(customState));return true;}catch(e){return false;}}
 function makeId(prefix){return prefix+'-'+(crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));}
+let editingId=null,menuTargetId=null;
+function isTrashed(id){return customState.trash.includes(id);}
+function projectName(p){const override=customState.names[p.id];if(typeof override==='string')return override;if(override&&typeof override==='object')return pick(override);return pick({ar:p.ar,en:p.en});}
+function activeProjects(){return PROJECTS.filter(p=>!isTrashed(p.id));}
+function updateCounts(){
+  const live=activeProjects();
+  document.getElementById('n-all').textContent=live.filter(p=>p.tag!=='ideas').length;
+  document.getElementById('n-work').textContent=live.filter(p=>p.tag==='work').length;
+  document.getElementById('n-dec').textContent=DECISIONS.filter(d=>live.some(p=>p.id===d.project)).length;
+  document.getElementById('n-ideas').textContent=live.filter(p=>p.tag==='ideas').length;
+  document.getElementById('n-trash').textContent=customState.trash.length;
+}
+function hideCardMenu(){const menu=document.getElementById('cardMenu');if(menu){menu.hidden=true;menu.innerHTML='';}menuTargetId=null;}
+function showCardMenu(id,x,y){
+  const menu=document.getElementById('cardMenu');menuTargetId=id;menu.innerHTML='';
+  const edit=document.createElement('button');edit.type='button';edit.className='menu-edit';edit.textContent=T('menuEdit');edit.setAttribute('role','menuitem');
+  edit.addEventListener('click',event=>{event.stopPropagation();const target=menuTargetId;hideCardMenu();startInlineRename(target);});
+  const del=document.createElement('button');del.type='button';del.className='menu-delete';del.textContent=T('menuDelete');del.setAttribute('role','menuitem');
+  del.addEventListener('click',event=>{event.stopPropagation();const target=menuTargetId;hideCardMenu();deleteCard(target);});
+  menu.append(edit,del);menu.hidden=false;
+  const width=170,height=84,pad=8;menu.style.left=Math.max(pad,Math.min(x,innerWidth-width-pad))+'px';menu.style.top=Math.max(pad,Math.min(y,innerHeight-height-pad))+'px';
+}
+function attachCardMenu(card,p,onActivate){
+  card.classList.add('menu-enabled');let timer=null,longPressed=false,startX=0,startY=0;
+  const cancelTimer=()=>{if(timer){clearTimeout(timer);timer=null;}};
+  card.addEventListener('pointerdown',event=>{
+    if(event.pointerType!=='touch')return;startX=event.clientX;startY=event.clientY;longPressed=false;cancelTimer();
+    const x=event.clientX,y=event.clientY;timer=setTimeout(()=>{timer=null;longPressed=true;showCardMenu(p.id,x,y);setTimeout(()=>{longPressed=false;},900);},560);
+  });
+  card.addEventListener('pointermove',event=>{if(timer&&(Math.abs(event.clientX-startX)>10||Math.abs(event.clientY-startY)>10))cancelTimer();});
+  card.addEventListener('pointerup',cancelTimer);card.addEventListener('pointercancel',cancelTimer);
+  card.addEventListener('contextmenu',event=>{event.preventDefault();event.stopPropagation();longPressed=true;showCardMenu(p.id,event.clientX,event.clientY);setTimeout(()=>{longPressed=false;},700);});
+  card.addEventListener('click',event=>{if(longPressed){event.preventDefault();event.stopPropagation();longPressed=false;return;}if(event.target.closest('input,button,label'))return;if(onActivate)onActivate();});
+}
+function startInlineRename(id){editingId=id;renderList();requestAnimationFrame(()=>{const input=document.querySelector('[data-rename-id]');if(input){input.focus();input.select();}});}
+function finishInlineRename(id,commit){
+  const input=document.querySelector('[data-rename-id="'+id+'"]');
+  if(!commit){editingId=null;renderList();return;}
+  const value=input?input.value.trim():'';if(!value){if(input)input.focus();return;}
+  const p=PROJECTS.find(item=>item.id===id);if(!p)return;
+  const old={ar:p.ar,en:p.en,names:customState.names[id]};
+  if(p.custom){p.ar=value;p.en=value;}else customState.names[id]=value;
+  if(!saveCustom()){
+    p.ar=old.ar;p.en=old.en;if(old.names===undefined)delete customState.names[id];else customState.names[id]=old.names;
+    showRecordingStatus(T('createError'));return;
+  }
+  editingId=null;renderList();
+}
+function nameEditor(p,className){
+  const wrap=document.createElement('div');wrap.setAttribute('dir','auto');
+  if(editingId!==p.id){wrap.className=className;wrap.textContent=projectName(p);return wrap;}
+  wrap.className='rename-row';
+  const input=document.createElement('input');input.type='text';input.className='rename-input';input.value=projectName(p);input.maxLength=100;input.dataset.renameId=p.id;input.setAttribute('aria-label',T('renameLabel'));
+  input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();finishInlineRename(p.id,true);}if(event.key==='Escape'){event.preventDefault();finishInlineRename(p.id,false);}});
+  const actions=document.createElement('span');actions.className='rename-actions';
+  const save=document.createElement('button');save.type='button';save.className='dbtn primary';save.textContent=T('save');save.addEventListener('click',event=>{event.stopPropagation();finishInlineRename(p.id,true);});
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='dbtn';cancel.textContent=T('cancel');cancel.addEventListener('click',event=>{event.stopPropagation();finishInlineRename(p.id,false);});
+  actions.append(save,cancel);wrap.append(input,actions);return wrap;
+}
+function deleteCard(id){
+  if(!PROJECTS.some(p=>p.id===id)||isTrashed(id))return;
+  customState.trash.push(id);if(!saveCustom()){customState.trash.pop();showRecordingStatus(T('createError'));return;}
+  editingId=null;renderSection();
+}
+function restoreCard(id){
+  const p=PROJECTS.find(item=>item.id===id);if(!p)return;
+  customState.trash=customState.trash.filter(item=>item!==id);if(!saveCustom()){showRecordingStatus(T('createError'));return;}
+  editingId=null;section=p.tag==='ideas'?'ideas':p.tag==='work'?'work':'home';view='list';
+  document.querySelectorAll('#nav .item').forEach(item=>item.classList.toggle('active',item.dataset.filter===(section==='home'?'all':section)));
+  showView('list');renderSection();
+}
 
 const DECISIONS=[
  {id:'d1', project:'masaahtna', date:{ar:'٢٤ ديسمبر',en:'24 Dec'},
@@ -391,18 +484,18 @@ const DECISIONS=[
 
 /* ---------- language ---------- */
 const dict={
- en:{brand:'Creativity Team',tag:'work + ideas + decisions',navAll:'General',navWork:'Projects',navDec:'Decisions',navIdeas:'Ideas',
-     live:'Connected — replies in seconds',ph:'Write a message…',voice:'🎙 Voice',send:'Send',localNotice:'Local preview: messages do not reach the team',
+ en:{brand:'Creativity Team',tag:'work + ideas + decisions',navAll:'General',navWork:'Projects',navDec:'Decisions',navIdeas:'Ideas',navTrash:'Trash',
+     live:'Connected — replies in seconds',ph:'Write a message…',voice:'Voice',send:'Send',localNotice:'Local preview: messages do not reach the team',
      homeSub:'Your projects — tap one to open its chat',back:'Back',prog:'Project progress',demo:'Preview · sample data',
-     openTasks:n=>n+' open tasks',allDone:'all done',lastMsg:'last message',newProject:'New project',newIdea:'New idea',emptyIdeas:'No ideas yet. Add one to start its chat.',
+     openTasks:n=>n+' open tasks',allDone:'all done',lastMsg:'last message',menuEdit:'Edit',menuDelete:'Delete',renameLabel:'Rename item',trashTitle:'Deleted items',emptyTrash:'Trash is empty',restore:'Restore',restoreHint:'Tap an item to restore it.',newProject:'New project',newIdea:'New idea',emptyIdeas:'No ideas yet. Add one to start its chat.',
      createProject:'Create a project',createIdea:'Create an idea',ideaLabel:'Idea',projectLabel:'Project name',save:'Save',cancel:'Cancel',done:'Done',createError:'Could not save. Please try again.',
      recording:'Recording',stop:'Stop',micDenied:'Microphone access was denied. Allow microphone access in your browser settings, then try again.',
      micUnsupported:'Voice recording is not available in this browser.',micError:'Could not start recording. Check microphone permission and try again.',
      saveAudioError:'Could not save this voice message on this device. Please try again.',play:'Play voice message',pause:'Pause voice message'},
- ar:{brand:'كرييتيفيتي تيم',tag:'شغل + أفكار + قرارات',navAll:'عام',navWork:'المشاريع',navDec:'قرارات',navIdeas:'أفكار',
-     live:'الاتصال شغال — الرد في ثواني',ph:'اكتب رسالة…',voice:'🎙 فويس',send:'إرسال',localNotice:'معاينة محلية: الرسايل مش هتوصل للتيم',
+ ar:{brand:'Creativity Team',tag:'شغل + أفكار + قرارات',navAll:'عام',navWork:'المشاريع',navDec:'قرارات',navIdeas:'أفكار',navTrash:'المحذوفات',
+     live:'الاتصال شغال — الرد في ثواني',ph:'اكتب رسالة…',voice:'فويس',send:'إرسال',localNotice:'معاينة محلية: الرسايل مش هتوصل للتيم',
      homeSub:'مشاريعك — دوس على أي مشروع يفتحلك الشات بتاعه',back:'رجوع',prog:'تقدّم المشروع',demo:'معاينة · بيانات تجريبية',
-     openTasks:n=>n+' مهام مفتوحة',allDone:'خلصت كلها',lastMsg:'آخر رسالة',newProject:'مشروع جديد',newIdea:'فكرة جديدة',emptyIdeas:'مفيش أفكار لسه. ضيف فكرة عشان تبدأ شاتها.',
+     openTasks:n=>n+' مهام مفتوحة',allDone:'خلصت كلها',lastMsg:'آخر رسالة',menuEdit:'تعديل',menuDelete:'حذف',renameLabel:'اسم العنصر',trashTitle:'المحذوفات',emptyTrash:'مفيش عناصر محذوفة.',restore:'استرجاع',restoreHint:'اضغط على العنصر عشان ترجعه.',newProject:'مشروع جديد',newIdea:'فكرة جديدة',emptyIdeas:'مفيش أفكار لسه. ضيف فكرة عشان تبدأ شاتها.',
      createProject:'إنشاء مشروع',createIdea:'إنشاء فكرة',ideaLabel:'الفكرة',projectLabel:'اسم المشروع',save:'حفظ',cancel:'إلغاء',done:'اتنفذت',createError:'ما قدرناش نحفظ. جرّب تاني.',
      recording:'جاري التسجيل',stop:'إيقاف',micDenied:'مقدرناش نوصل للميكروفون. اسمح للمتصفح باستخدامه من الإعدادات وجرب تاني.',
      micUnsupported:'تسجيل الصوت مش متاح في المتصفح ده.',micError:'التسجيل ما بدأش. راجع إذن الميكروفون وجرب تاني.',
@@ -520,70 +613,60 @@ const SECTION_META={
   home:{title:{ar:'عام',en:'General'}, sub:{ar:'المشاريع اللي احنا شغالين عليها ووصلت لغاية فين',en:'The projects we are working on and where each one stands'}},
   work:{title:{ar:'شغل',en:'Work'}, sub:{ar:'دوس على مشروع يفتحلك الشات بتاعه',en:'Tap a project to open its own chat'}},
   decisions:{title:{ar:'قرارات',en:'Decisions'}, sub:{ar:'القرارات اللي خدناها في كل مشروع',en:'The decisions we took on each project'}},
-  ideas:{title:{ar:'أفكار',en:'Ideas'}, sub:{ar:'اكتب فكرة وخلي لها شات لوحدها',en:'Create an idea and give it its own chat'}}
+  ideas:{title:{ar:'أفكار',en:'Ideas'}, sub:{ar:'اكتب فكرة وخلي لها شات لوحدها',en:'Create an idea and give it its own chat'}},
+  trash:{title:{ar:'المحذوفات',en:'Deleted items'}, sub:{ar:'اضغط على أي عنصر عشان ترجّعه',en:'Tap an item to restore it'}}
 };
 function renderList(){
-  const box=document.getElementById('cards');
-  box.innerHTML='';
-  if(section==='decisions'){
-    PROJECTS.forEach(p=>{
-      const list=DECISIONS.filter(d=>d.project===p.id);
-      if(!list.length) return;
-      const el=document.createElement('div'); el.className='card';
-      el.innerHTML='<div class="cname" dir="auto"></div><div class="cdesc" dir="auto"></div><div class="cfoot"><span class="tagpill"></span><span class="cpct"></span></div>';
-      el.querySelector('.cname').textContent=pick({ar:p.ar,en:p.en});
-      el.querySelector('.cdesc').textContent=pick({ar:p.arD||'',en:p.enD||''});
-      el.querySelector('.tagpill').textContent=list.length+' '+pick({ar:'قرار',en:'decisions'});
-      el.querySelector('.cpct').textContent=pick({ar:'افتح القرارات',en:'Open'});
-      el.addEventListener('click',()=>openDecList(p.id)); box.appendChild(el);
+  const box=document.getElementById('cards');box.innerHTML='';hideCardMenu();
+  const live=activeProjects();
+  if(section==='trash'){
+    const removed=customState.trash.map(id=>PROJECTS.find(p=>p.id===id)).filter(Boolean);
+    if(!removed.length){const empty=document.createElement('div');empty.className='empty-state';const label=document.createElement('div');label.textContent=T('emptyTrash');empty.appendChild(label);box.appendChild(empty);}
+    removed.forEach(p=>{
+      const el=document.createElement('div');el.className='card trash-card';
+      const nm=document.createElement('div');nm.className='cname';nm.setAttribute('dir','auto');nm.textContent=projectName(p);
+      const hint=document.createElement('div');hint.className='trash-hint';hint.textContent=T('restoreHint');
+      const foot=document.createElement('div');foot.className='cfoot';const label=document.createElement('span');label.className='tagpill';label.textContent=p.tag==='ideas'?T('navIdeas'):T('navWork');
+      const restore=document.createElement('button');restore.type='button';restore.className='dbtn primary trash-restore';restore.textContent=T('restore');restore.addEventListener('click',event=>{event.stopPropagation();restoreCard(p.id);});
+      foot.append(label,restore);el.append(nm,hint,foot);el.addEventListener('click',()=>restoreCard(p.id));box.appendChild(el);
     });
-    updateListAction(); return;
+    updateCounts();updateListAction();return;
+  }
+  if(section==='decisions'){
+    live.forEach(p=>{
+      const list=DECISIONS.filter(d=>d.project===p.id);if(!list.length)return;
+      const el=document.createElement('div');el.className='card';
+      const name=document.createElement('div');name.className='cname';name.setAttribute('dir','auto');name.textContent=projectName(p);
+      const desc=document.createElement('div');desc.className='cdesc';desc.setAttribute('dir','auto');desc.textContent=pick({ar:p.arD||'',en:p.enD||''});
+      const foot=document.createElement('div');foot.className='cfoot';const count=document.createElement('span');count.className='tagpill';count.textContent=list.length+' '+pick({ar:'قرار',en:'decisions'});const action=document.createElement('span');action.className='cpct';action.textContent=pick({ar:'افتح القرارات',en:'Open'});foot.append(count,action);el.append(name,desc,foot);el.addEventListener('click',()=>openDecList(p.id));box.appendChild(el);
+    });
+    updateCounts();updateListAction();return;
   }
   if(section==='ideas'){
-    const ideas=PROJECTS.filter(p=>p.tag==='ideas');
-    if(!ideas.length){
-      const empty=document.createElement('div'); empty.className='empty-state';
-      const plus=document.createElement('button'); plus.className='empty-plus'; plus.type='button'; plus.textContent='+'; plus.setAttribute('aria-label',T('newIdea')); plus.addEventListener('click',()=>openCreate('idea'));
-      const label=document.createElement('div'); label.textContent=T('emptyIdeas'); empty.append(plus,label); box.appendChild(empty);
-    }
+    const ideas=live.filter(p=>p.tag==='ideas');
+    if(!ideas.length){const empty=document.createElement('div');empty.className='empty-state';const plus=document.createElement('button');plus.className='empty-plus';plus.type='button';plus.textContent='+';plus.setAttribute('aria-label',T('newIdea'));plus.addEventListener('click',()=>openCreate('idea'));const label=document.createElement('div');label.textContent=T('emptyIdeas');empty.append(plus,label);box.appendChild(empty);}
     ideas.forEach(p=>{
-      const el=document.createElement('div'); el.className='card idea-card';
-      const title=document.createElement('div'); title.className='idea-title'; title.setAttribute('dir','auto'); title.textContent=p.ar||p.en||'';
-      const row=document.createElement('label'); row.className='idea-done';
-      const check=document.createElement('input'); check.type='checkbox'; check.checked=!!p.done;
-      const status=document.createElement('span'); status.textContent=T('done'); row.append(check,status);
-      check.addEventListener('click',event=>event.stopPropagation());
-      check.addEventListener('change',event=>{event.stopPropagation();p.done=check.checked;saveCustom();});
-      el.append(title,row); row.addEventListener('click',event=>event.stopPropagation()); el.addEventListener('click',()=>openProject(p.id)); box.appendChild(el);
+      const el=document.createElement('div');el.className='card idea-card';
+      el.appendChild(nameEditor(p,'idea-title'));
+      const row=document.createElement('label');row.className='idea-done';const check=document.createElement('input');check.type='checkbox';check.checked=!!p.done;const status=document.createElement('span');status.textContent=T('done');row.append(check,status);check.addEventListener('click',event=>event.stopPropagation());check.addEventListener('change',event=>{event.stopPropagation();p.done=check.checked;saveCustom();});row.addEventListener('click',event=>event.stopPropagation());el.appendChild(row);
+      attachCardMenu(el,p,()=>openProject(p.id));box.appendChild(el);
     });
-    updateListAction();
-  }else{
-    const list=section==='work'?PROJECTS.filter(p=>p.tag==='work'):PROJECTS.filter(p=>p.tag!=='ideas');
-    list.forEach(p=>{
-      const pct=projPct(p), done=projDone(p), open=p.tasks.length-done;
-      const el=document.createElement('div'); el.className='card';
-      const nm=document.createElement('div'); nm.className='cname'; nm.setAttribute('dir','auto'); nm.textContent=pick({ar:p.ar,en:p.en});
-      const desc=document.createElement('div'); desc.className='cdesc'; desc.setAttribute('dir','auto'); desc.textContent=pick({ar:p.arD||'',en:p.enD||''});
-      const bar=document.createElement('div'); bar.className='cbar'; const fill=document.createElement('i'); fill.style.width=pct+'%';bar.appendChild(fill);
-      const foot=document.createElement('div');foot.className='cfoot';
-      const pctEl=document.createElement('span');pctEl.className='cpct';pctEl.textContent=pct+'%';
-      const taskEl=document.createElement('span');taskEl.textContent=open?T('openTasks')(open):T('allDone');
-      const stack=document.createElement('span');stack.className='cavs';
-      stack.append(createAvatar('eslam','cav me','span'),createAvatar('instinct','cav ag','span'),createAvatar('muse','cav','span'));
-      foot.append(pctEl,taskEl,stack);el.append(nm,desc,bar,foot);
-      el.addEventListener('click',()=>openProject(p.id)); box.appendChild(el);
-    });
-    updateListAction();
+    updateCounts();updateListAction();return;
   }
-  document.getElementById('n-all').textContent=PROJECTS.filter(p=>p.tag!=='ideas').length;
-  document.getElementById('n-work').textContent=PROJECTS.filter(p=>p.tag==='work').length;
-  document.getElementById('n-dec').textContent=DECISIONS.length;
-  document.getElementById('n-ideas').textContent=PROJECTS.filter(p=>p.tag==='ideas').length;
+  const list=section==='work'?live.filter(p=>p.tag==='work'):live.filter(p=>p.tag!=='ideas');
+  list.forEach(p=>{
+    const pct=projPct(p),done=projDone(p),open=p.tasks.length-done;const el=document.createElement('div');el.className='card';
+    el.appendChild(nameEditor(p,'cname'));
+    const desc=document.createElement('div');desc.className='cdesc';desc.setAttribute('dir','auto');desc.textContent=pick({ar:p.arD||'',en:p.enD||''});
+    const bar=document.createElement('div');bar.className='cbar';const fill=document.createElement('i');fill.style.width=pct+'%';bar.appendChild(fill);
+    const foot=document.createElement('div');foot.className='cfoot';const pctEl=document.createElement('span');pctEl.className='cpct';pctEl.textContent=pct+'%';const taskEl=document.createElement('span');taskEl.textContent=open?T('openTasks')(open):T('allDone');const stack=document.createElement('span');stack.className='cavs';stack.append(createAvatar('eslam','cav me','span'),createAvatar('instinct','cav ag','span'),createAvatar('muse','cav','span'));foot.append(pctEl,taskEl,stack);el.append(desc,bar,foot);attachCardMenu(el,p,()=>openProject(p.id));box.appendChild(el);
+  });
+  updateCounts();updateListAction();
 }
 function updateListAction(){
   const button=document.getElementById('listAdd'),label=document.getElementById('listAddLabel');
   const visible=['home','work','ideas'].includes(section);button.hidden=!visible;
-  if(visible) label.textContent=section==='ideas'?T('newIdea'):T('newProject');
+  if(visible)label.textContent=section==='ideas'?T('newIdea'):T('newProject');
   button.onclick=()=>openCreate(section==='ideas'?'idea':'project');
 }
 function openCreate(kind){
@@ -641,14 +724,14 @@ function renderSection(){
 }
 function renderDecision(){
   const p=currentDec;
-  document.getElementById('htitle').textContent=pick({ar:p.ar,en:p.en});
+  document.getElementById('htitle').textContent=projectName(p);
   document.getElementById('hsub').textContent=pick({ar:'القرارات اللي خدناها في المشروع ده',en:'The decisions we took on this project'});
   const box=document.getElementById('decbox');
   box.innerHTML='';
   DECISIONS.filter(d=>d.project===p.id).forEach(d=>{
     const el=document.createElement('div'); el.className='dec';
     el.innerHTML='<div class="dectitle" dir="auto">'+pick({ar:d.ar,en:d.en})+'</div>'+
-      '<div class="decmeta"><span class="tagpill">'+pick({ar:p.ar,en:p.en})+'</span><span>'+pick({ar:d.date.ar,en:d.date.en})+'</span></div>'+
+      '<div class="decmeta"><span class="tagpill">'+projectName(p)+'</span><span>'+pick({ar:d.date.ar,en:d.date.en})+'</span></div>'+
       '<div class="dectext" dir="auto">'+pick({ar:d.arTxt,en:d.enTxt})+'</div>';
     box.appendChild(el);
   });
@@ -683,7 +766,7 @@ function sendChatMessage(){
 
 function renderProject(){
   const p=current; if(!p) return;
-  document.getElementById('htitle').textContent=pick({ar:p.ar,en:p.en});
+  document.getElementById('htitle').textContent=projectName(p);
   document.getElementById('hsub').textContent=pick({ar:p.arD,en:p.enD});
   document.getElementById('ptitle').textContent=T('prog');
 
@@ -804,12 +887,15 @@ document.getElementById('closeCreate').addEventListener('click',closeCreate);
 document.getElementById('cancelCreate').addEventListener('click',closeCreate);
 document.getElementById('saveCreate').addEventListener('click',createEntry);
 document.getElementById('createModal').addEventListener('click',event=>{if(event.target.id==='createModal')closeCreate();});
+document.addEventListener('pointerdown',event=>{if(!event.target.closest('#cardMenu'))hideCardMenu();},true);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){hideCardMenu();if(editingId)finishInlineRename(editingId,false);}});
 document.getElementById('createText').addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();createEntry();}});
 document.querySelectorAll('#nav .item').forEach(it=>it.addEventListener('click',()=>{
   document.querySelectorAll('#nav .item').forEach(x=>x.classList.remove('active'));
   it.classList.add('active');
   if(recording)stopRecording();
   section=it.dataset.filter==='all'?'home':it.dataset.filter;
+  hideCardMenu();
   view='list'; current=null; currentDec=null;
   showView('list'); renderSection();
 }));
@@ -844,6 +930,11 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 })();
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./'}).catch(() => {}));
+}
 </script>
 </body>
 </html>
