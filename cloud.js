@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v47";
-var BUILD_ID="b47-1229";
+var BUILD="v48";
+var BUILD_ID="b48-1230";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
