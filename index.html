@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v49 -->
+<!-- build v50 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -1258,6 +1258,7 @@ function openProject(id){
   setGoalsOpen(false);
   renderProject();
   showView("proj");
+  if(typeof resizeMessageInput==="function")resizeMessageInput();
   var feed=document.getElementById("feed");
   if(feed) feed.scrollTop=feed.scrollHeight;
   if(typeof savePlace==="function")savePlace();
@@ -1438,6 +1439,7 @@ function renderProject(){
   feed.scrollTop=feed.scrollHeight;
   renderPending();
   paintProgress();
+  if(typeof resizeMessageInput==="function")resizeMessageInput();
 }
 function paintProgress(){
   const p=current; if(!p) return;
@@ -1590,7 +1592,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=49"></script>
+<script src="./cloud.js?v=50"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
