@@ -14,7 +14,7 @@ var FBCONFIG={
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
 var MAX_FILE=2*1024*1024;
-var CHUNK_BYTES=700*1024;
+var CHUNK_BYTES=700000;
 var DISMISS_KEY="teamspace.auth.dismissed.v1";
 
 var auth=null,db=null,fbauth=null,fbstore=null;
@@ -196,17 +196,12 @@ function displayName(){
   if(user.displayName)return user.displayName;
   var e=user.email||"";return e.split("@")[0]||"عضو";
 }
-function ensureMember(){
-  if(!user||!db)return;
-  db.doc(TEAM+"/members/"+user.uid).set({
-    name:displayName(),email:user.email||"",uid:user.uid,lastSeen:stamp()
-  },{merge:true}).catch(function(){});
-}
 function onUser(u){
   user=u||null;
+  window.__cloudUser=user?user.uid:null;
   paintChip();
   if(user){
-    mode="cloud";ensureMember();noteFor("cloud");
+    mode="cloud";noteFor("cloud");
     if(view==="proj"&&current)watchProject(current.id);
   }else{
     mode="cloud";noteFor("local");
@@ -228,7 +223,7 @@ function watchProject(id){
     },function(err){loud(errText(err));});
   unsubGoals=db.collection(TEAM+"/projects/"+id+"/goals").orderBy("createdAt","asc")
     .onSnapshot(function(snap){
-      var list=snap.docs.map(function(d){var v=d.data();return {id:d.id,ar:v.text||"",en:v.text||"",done:!!v.done,cloud:true};});
+      var list=snap.docs.filter(function(d){return d.data().deleted!==true;}).map(function(d){var v=d.data();return {id:d.id,ar:v.text||"",en:v.text||"",done:!!v.done,cloud:true};});
       cloudGoals[id]=list;
       list.forEach(function(g){ if(g.done) state[g.id]={d:1,by:"cloud",at:new Date().toISOString()}; else delete state[g.id]; });
       if(view==="proj"&&current&&current.id===id)renderProject();
@@ -236,7 +231,7 @@ function watchProject(id){
 }
 function addGoalCloud(projectId,text){
   return db.collection(TEAM+"/projects/"+projectId+"/goals").add({
-    text:text,done:false,createdBy:user.uid,createdByName:displayName(),createdAt:stamp()
+    text:text,done:false,deleted:false,createdBy:user.uid,createdByName:displayName(),createdAt:stamp()
   });
 }
 function sendMessageCloud(text){
@@ -468,8 +463,8 @@ function hooks(){
   deleteGoal=function(pid,tid){
     var g=(cloudGoals[pid]||[]).filter(function(x){return x.id===tid;})[0];
     if(mode==="cloud"&&user&&g){
-      db.doc(TEAM+"/projects/"+pid+"/goals/"+tid).delete().then(function(){
-        customState.goalBin=(customState.goalBin||[]).concat({id:makeId("bin"),projectId:pid,task:{id:tid,ar:g.ar,en:g.en},index:0,builtin:false,cloud:true,at:new Date().toISOString()});
+      db.doc(TEAM+"/projects/"+pid+"/goals/"+tid).update({deleted:true,deletedAt:stamp(),deletedBy:user.uid}).then(function(){
+        customState.goalBin=(customState.goalBin||[]).concat({id:makeId("bin"),projectId:pid,task:{id:tid,ar:g.ar,en:g.en},index:0,builtin:false,cloud:true,deletedBy:user.uid,at:new Date().toISOString()});
         saveCustom();
         loud(L("اتنقلت للمحذوفات — تقدر ترجعها","Moved to the bin — you can restore it"));
       }).catch(toastError);
@@ -482,7 +477,8 @@ function hooks(){
     var bin=customState.goalBin||[];
     var entry=bin.filter(function(x){return x.id===binId;})[0];
     if(mode==="cloud"&&user&&entry&&entry.cloud){
-      addGoalCloud(entry.projectId,entry.task.ar).then(function(){
+      if(entry.deletedBy&&user&&entry.deletedBy!==user.uid){loud(L("الحذف ده من عضو تاني — هو اللي يقدر يرجعه","Another member deleted this one — only they can restore it"));return;}
+      db.doc(TEAM+"/projects/"+entry.projectId+"/goals/"+entry.task.id).update({deleted:false,deletedAt:null,deletedBy:null}).then(function(){
         customState.goalBin=bin.filter(function(x){return x.id!==binId;});saveCustom();renderSection();
         loud(L("رجعت مكانها","Restored"));
       }).catch(toastError);

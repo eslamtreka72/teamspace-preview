@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v15 -->
+<!-- build v16 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -997,6 +997,7 @@ function renderList(){
       foot.append(label,restore);el.append(nm,hint,foot);el.addEventListener('click',()=>restoreCard(p.id));box.appendChild(el);
     });
     goalBin.forEach(entry=>{
+      if(entry.cloud&&entry.deletedBy&&window.__cloudUser&&entry.deletedBy!==window.__cloudUser)return;
       const owner=PROJECTS.find(p=>p.id===entry.projectId);
       const el=document.createElement('div');el.className='card trash-card';
       const nm=document.createElement('div');nm.className='cname';nm.setAttribute('dir','auto');nm.textContent=pick(entry.task)||'—';
