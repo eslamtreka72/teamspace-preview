@@ -470,6 +470,7 @@ function openProject(id){
   current=PROJECTS.find(p=>p.id===id); if(!current) return;
   view='proj'; showView('proj');
   renderProject();
+  requestAnimationFrame(()=>{const feed=document.getElementById('feed');if(feed) feed.scrollTop=feed.scrollHeight;});
 }
 function openDecList(projectId){
   currentDec=PROJECTS.find(p=>p.id===projectId); if(!currentDec) return;
@@ -594,6 +595,7 @@ function renderProject(){
     if(wv){ for(let i=0;i<30;i++){ const s=document.createElement('span'); s.style.height=(6+Math.round(Math.random()*14))+'px'; wv.appendChild(s); } }
   });
   feed.scrollTop=feed.scrollHeight;
+  requestAnimationFrame(()=>{feed.scrollTop=feed.scrollHeight;});
   paintProgress();
 }
 function paintProgress(){
