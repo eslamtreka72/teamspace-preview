@@ -593,6 +593,7 @@ function renderProject(){
     const wv=b.querySelector('.wave');
     if(wv){ for(let i=0;i<30;i++){ const s=document.createElement('span'); s.style.height=(6+Math.round(Math.random()*14))+'px'; wv.appendChild(s); } }
   });
+  feed.scrollTop=feed.scrollHeight;
   paintProgress();
 }
 function paintProgress(){
@@ -669,4 +670,3 @@ section='home'; view='list'; showView('list'); applyLang();
 </script>
 </body>
 </html>
-
