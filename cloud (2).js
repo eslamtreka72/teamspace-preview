@@ -1,0 +1,1016 @@
+/* Creativity Team — shared mode (Firebase Auth + Firestore + attachments)
+   Loads after the page script. Everything here is additive: if Firebase cannot be
+   reached, the page stays exactly as v14 and runs on local storage. */
+(function(){
+'use strict';
+var FBCONFIG={
+  apiKey:"AIzaSyCtiRH0euBksNt6bhqVBnjC0_Fg32-RHaI",
+  authDomain:"learning-plan-sync-bc582.firebaseapp.com",
+  projectId:"learning-plan-sync-bc582",
+  storageBucket:"learning-plan-sync-bc582.firebasestorage.app",
+  messagingSenderId:"1036327395624",
+  appId:"1:1036327395624:web:0e99f1f1efab3ee626f01d"
+};
+var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
+var TEAM="teams/creativity";
+var BUILD="v41";
+var BUILD_ID="b41-2317";
+var recDeferred=false;
+var connState="checking";
+var connReason="";
+var MAX_FILE=2*1024*1024;
+var CHUNK_BYTES=700000;
+var DISMISS_KEY="teamspace.auth.dismissed.v1";
+
+var auth=null,db=null,fbauth=null,fbstore=null;
+var mode="local";            // local | cloud | offline
+var user=null;
+var cloudGoals={},cloudMsgs={},pendingCloudMsgs={};
+var unsubMsgs=null,unsubGoals=null,unsubMember=null;
+var feedCache={};            // fileId -> objectURL
+var localFiles={};           // demo-mode attachments (this session)
+var pendingAttachment=null;
+var authBusy=false,authMode="signin",authOpen=false;
+
+function L(ar,en){return (typeof lang!=="undefined"&&lang==="en")?en:ar;}
+function $(id){return document.getElementById(id);}
+function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
+function errText(err){
+  var code=(err&&(err.code||err.message))||"";
+  if(code.indexOf("invalid-credential")>=0||code.indexOf("wrong-password")>=0||code.indexOf("user-not-found")>=0||code.indexOf("invalid-login")>=0)
+    return L("الإيميل أو الباسورد غلط.","Wrong email or password.");
+  if(code.indexOf("email-already-in-use")>=0)
+    return L("الإيميل ده معمول بيه حساب بالفعل — جرّب تدخل بدل ما تعمل حساب.","That email already has an account — sign in instead.");
+  if(code.indexOf("weak-password")>=0)
+    return L("الباسورد ضعيف — لازم ٦ حروف على الأقل.","Weak password — at least 6 characters.");
+  if(code.indexOf("invalid-email")>=0)
+    return L("الإيميل مش مظبوط.","That email is not valid.");
+  if(code.indexOf("missing-password")>=0||code.indexOf("missing-email")>=0)
+    return L("اكتب الإيميل والباسورد.","Enter the email and the password.");
+  if(code.indexOf("too-many-requests")>=0)
+    return L("محاولات كتير — استنى شوية وجرّب تاني.","Too many attempts — wait a moment and try again.");
+  if(code.indexOf("network-request-failed")>=0||code.indexOf("unavailable")>=0)
+    return L("مش قادرين نوصل لفايربيز — جرّب تاني.","Cannot reach Firebase — try again.");
+  if(code.indexOf("permission-denied")>=0)
+    return L("الحساب ده مش عضو في التيم — مش مسموح له يقرا أو يكتب هنا.","This account is not a team member — it cannot read or write here.");
+  if(code.indexOf("unauthorized")>=0)
+    return L("محتاج تدخل بحساب الأول.","Sign in first.");
+  return L("حصلت مشكلة: ","Something went wrong: ")+code;
+}
+function loud(msg){ if(typeof showToast==="function") showToast(msg); else if(typeof showRecordingStatus==="function") showRecordingStatus(msg); }
+function loadScript(src){
+  return new Promise(function(res,rej){
+    var s=document.createElement("script");
+    s.src=src;s.async=true;
+    var done=false;
+    s.onload=function(){if(!done){done=true;res();}};
+    s.onerror=function(){if(!done){done=true;rej(new Error("failed "+src));}};
+    document.head.appendChild(s);
+    setTimeout(function(){if(!done){done=true;rej(new Error("timeout "+src));}},9000);
+  });
+}
+
+/* ---------- auth screen ---------- */
+function buildAuthUI(){
+  var wrap=el("div","auth-wrap");wrap.id="authWrap";wrap.hidden=true;
+  var card=el("div","auth-card");
+  card.innerHTML=
+    '<div class="auth-logo">Creativity <b>Team</b></div>'+
+    '<h2 id="authTitle">تسجيل الدخول</h2>'+
+    '<p class="auth-sub" id="authSub">ادخل بحسابك عشان الشات والأهداف تبقى مشتركة مع التيم.</p>'+
+    '<button class="auth-google" id="authGoogle" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.3 17.6 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.5c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.6-10.3 6.6-17.5Z"/><path fill="#FBBC05" d="M10.4 28.7A14.6 14.6 0 0 1 9.6 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.8-6.1Z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.5-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.9 2.4-6.4 0-11.7-3.8-13.6-9.2l-7.8 6.1C6.5 42.6 14.6 48 24 48Z"/></svg><span>'+L("الدخول بجوجل","Continue with Google")+'</span></button>'+
+    '<div class="auth-divider"><span>'+L("أو","or")+'</span></div>'+
+    '<label class="auth-label" for="authEmail">الإيميل</label>'+
+    '<input id="authEmail" name="email" class="auth-input" type="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" placeholder="name@example.com">'+
+    '<div id="authPassWrap"><label class="auth-label" for="authPass">الباسورد</label>'+
+    '<input id="authPass" name="password" class="auth-input" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" placeholder="••••••••"></div>'+
+    '<div class="auth-error" id="authError" role="alert"></div>'+
+    '<div class="auth-info" id="authInfo" role="status"></div>'+
+    '<button class="auth-submit" id="authSubmit" type="button">دخول</button>'+
+    '<button class="auth-link" id="authForgot" type="button">نسيت كلمة المرور؟</button>'+
+    '<div class="auth-switch"><span id="authSwitchText">مالكش حساب؟</span> <button id="authSwitch" type="button">اعمل حساب جديد</button></div>'+
+    '<button class="auth-skip" id="authSkip" type="button">المتابعة بدون حساب (وضع تجريبي)</button>'+
+    '<p class="auth-note build-line" id="authBuild">'+L("الإصدار ","Build ")+BUILD+' · '+BUILD_ID+'</p>'+
+    '<p class="auth-note" id="authNote">الباسورد مش بيتحفظ في الصفحة ولا بيتبعت لحد — فايربيز بس اللي بيشوفه.</p>';
+  wrap.appendChild(card);document.body.appendChild(wrap);
+  wrap.addEventListener("click",function(e){if(e.target===wrap)closeAuth();});
+  $("authSubmit").addEventListener("click",submitAuth);
+  $("authSwitch").addEventListener("click",function(){
+    authMode=authMode==="signin"?"signup":"signin";paintAuth();
+  });
+  $("authGoogle").addEventListener("click",googleSignIn);
+  $("authForgot").addEventListener("click",function(){
+    authMode=authMode==="reset"?"signin":"reset";paintAuth();
+    var f=authMode==="reset"?$("authEmail"):$("authEmail");if(f)f.focus();
+  });
+  $("authSkip").addEventListener("click",function(){
+    try{localStorage.setItem(DISMISS_KEY,"1");}catch(e){}
+    closeAuth();
+    if(typeof showToast==="function")showToast(L("شغال في الوضع التجريبي — الرسايل محلية بس","Demo mode — messages stay on this device"));
+  });
+  $("authPass").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();submitAuth();}});
+  $("authEmail").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("authPass").focus();}});
+}
+function paintAuth(){
+  var signup=authMode==="signup",reset=authMode==="reset";
+  $("authTitle").textContent=reset?L("استعادة كلمة المرور","Reset password"):signup?L("إنشاء حساب","Create account"):L("تسجيل الدخول","Sign in");
+  $("authSub").textContent=reset
+    ? L("اكتب إيميلك وهنبعتلك رسالة فيها لينك تغيّر منه الباسورد.","Enter your email and we will send you a link to change your password.")
+    : signup?L("اعمل حسابك بإيميل وباسورد، وبعد كده الشات والأهداف تبقى مشتركة.","Create your account with an email and password; the chat and goals become shared.")
+    :L("ادخل بحسابك عشان الشات والأهداف تبقى مشتركة مع التيم.","Sign in so the chat and goals are shared with the team.");
+  $("authSubmit").textContent=reset?L("ابعت لينك الاستعادة","Send reset link"):signup?L("إنشاء الحساب","Create account"):L("دخول","Sign in");
+  $("authSwitchText").textContent=signup?L("عندك حساب؟","Have an account?"):L("مالكش حساب؟","No account yet?");
+  $("authSwitch").textContent=signup?L("ادخل من هنا","Sign in"):L("اعمل حساب جديد","Create account");
+  $("authSwitch").parentNode.style.display=reset?"none":"";
+  $("authPassWrap").style.display=reset?"none":"";
+  $("authGoogle").style.display=reset?"none":"";
+  var gd=document.querySelector(".auth-divider");if(gd)gd.style.display=reset?"none":"";
+  $("authForgot").textContent=reset?L("رجوع لتسجيل الدخول","Back to sign in"):L("نسيت كلمة المرور؟","Forgot password?");
+  $("authPass").setAttribute("autocomplete",signup?"new-password":"current-password");
+  $("authError").textContent="";
+  $("authInfo").textContent="";
+}
+function openAuth(which){
+  authMode=which||"signin";
+  paintAuth();$("authWrap").hidden=false;authOpen=true;
+  // deliberately no autofocus: a programmatic focus can stop iOS offering to save the login
+}
+function closeAuth(){var w=$("authWrap");if(w)w.hidden=true;authOpen=false;var p=$("authPass");if(p)p.value="";}
+function setAuthError(msg){var e=$("authError");if(e)e.textContent=msg||"";}
+function authErrorText(err){
+  var code=(err&&(err.code||err.message))||"";
+  if(code.indexOf("wrong-password")>=0||code.indexOf("invalid-credential")>=0)
+    return L("الباسورد الحالي غلط.","The current password is wrong.");
+  if(code.indexOf("weak-password")>=0)
+    return L("الباسورد الجديد ضعيف — لازم ٦ حروف على الأقل.","The new password is weak — at least 6 characters.");
+  if(code.indexOf("too-many-requests")>=0)
+    return L("محاولات كتير — استنى شوية وجرب تاني.","Too many attempts — wait a moment and try again.");
+  if(code.indexOf("network-request-failed")>=0||code.indexOf("unavailable")>=0)
+    return L("مش قادرين نوصل لفايربيز — جرّب تاني.","Cannot reach Firebase — try again.");
+  return errText(err);
+}
+function googleSignIn(){
+  if(authBusy)return;
+  if(mode==="local"||!fbauth){setAuthError(L("مش قادرين نوصل لفايربيز دلوقتي.","Firebase is unreachable right now."));return;}
+  if(!window.firebase||!firebase.auth.GoogleAuthProvider){setAuthError(L("الدخول بجوجل مش متاح دلوقتي.","Google sign-in is unavailable right now."));return;}
+  authBusy=true;setAuthError("");$("authInfo").textContent="";
+  var provider=new firebase.auth.GoogleAuthProvider();
+  fbauth.signInWithPopup(provider).then(function(){authBusy=false;closeAuth();}).catch(function(err){
+    var code=(err&&(err.code||err.message))||"";
+    if(code.indexOf("popup-blocked")>=0||code.indexOf("operation-not-supported")>=0||code.indexOf("web-storage-unsupported")>=0){
+      setAuthError(L("المتصفح منع النافذة — بنحوّلك لصفحة جوجل.","The browser blocked the popup — taking you to Google instead."));
+      fbauth.signInWithRedirect(provider).catch(function(e2){authBusy=false;setAuthError(authErrorText(e2));});
+      return;
+    }
+    authBusy=false;
+    if(code.indexOf("popup-closed-by-user")>=0||code.indexOf("cancelled-popup-request")>=0)
+      setAuthError(L("اتلغى الدخول بجوجل.","Google sign-in was cancelled."));
+    else if(code.indexOf("account-exists-with-different-credential")>=0)
+      setAuthError(L("الإيميل ده مسجل بطريقة دخول تانية — جرّب بالإيميل والباسورد.","That email is registered with another sign-in method — use email and password."));
+    else setAuthError(authErrorText(err));
+  });
+}
+function submitReset(){
+  if(authBusy)return;
+  if(mode==="local"||!fbauth){setAuthError(L("مش قادرين نوصل لفايربيز دلوقتي.","Firebase is unreachable right now."));return;}
+  var email=($("authEmail").value||"").trim();
+  if(!email){setAuthError(L("اكتب الإيميل الأول.","Enter your email first."));return;}
+  authBusy=true;setAuthError("");$("authInfo").textContent="";
+  var btn=$("authSubmit"),label=btn.textContent;
+  btn.disabled=true;btn.textContent=L("جاري الإرسال…","Sending…");
+  fbauth.sendPasswordResetEmail(email).then(function(){
+    $("authInfo").textContent=L("لو الإيميل ده معمول بيه حساب، هتوصلك رسالة فيها لينك تغيير الباسورد خلال دقايق.","If that email has an account, a reset link will arrive within a few minutes.");
+  }).catch(function(err){
+    var code=(err&&(err.code||err.message))||"";
+    if(code.indexOf("invalid-email")>=0)setAuthError(L("الإيميل مش مظبوط.","That email is not valid."));
+    else if(code.indexOf("too-many-requests")>=0)setAuthError(L("طلبات كتير — استنى شوية وجرب تاني.","Too many requests — wait a moment and try again."));
+    else if(code.indexOf("network-request-failed")>=0||code.indexOf("unavailable")>=0)setAuthError(L("مش قادرين نوصل لفايربيز — جرّب تاني.","Cannot reach Firebase — try again."));
+    else setAuthError(errText(err));
+  }).then(function(){authBusy=false;btn.disabled=false;btn.textContent=label;});
+}
+function submitAuth(){
+  if(authMode==="reset")return submitReset();
+  if(authBusy)return;
+  if(mode==="local"||!fbauth){setAuthError(L("مش قادرين نوصل لفايربيز دلوقتي.","Firebase is unreachable right now."));return;}
+  var email=($("authEmail").value||"").trim();
+  var pass=$("authPass").value||"";
+  if(!email||!pass){setAuthError(errText({code:"missing-email"}));return;}
+  authBusy=true;setAuthError("");$("authSubmit").disabled=true;
+  var p=authMode==="signup"?fbauth.createUserWithEmailAndPassword(email,pass):fbauth.signInWithEmailAndPassword(email,pass);
+  p.then(function(){authBusy=false;$("authSubmit").disabled=false;closeAuth();})
+   .catch(function(err){authBusy=false;$("authSubmit").disabled=false;setAuthError(errText(err));});
+}
+function buildPill(){
+  var pill=document.getElementById("buildPill");
+  if(!pill){
+    pill=el("span","build-pill");pill.id="buildPill";
+    pill.textContent=BUILD;
+    pill.title=L("إصدار الصفحة ","Page build ")+BUILD+" · "+BUILD_ID;
+    var right=document.querySelector(".hright");
+    if(right)right.insertBefore(pill,right.firstChild);
+  }
+  return pill;
+}
+function accountChip(){
+  var chip=$("accountChip");
+  if(!chip){
+    chip=el("button","account-chip");chip.id="accountChip";chip.type="button";
+    var right=document.querySelector(".hright");
+    if(!right)return;
+    right.insertBefore(chip,right.firstChild);
+    chip.addEventListener("click",function(){
+      if(user){openAccountSheet();}else{openAuth("signin");}
+    });
+  }
+  paintChip();
+}
+function paintChip(){
+  var chip=$("accountChip");if(!chip)return;
+  if(user){
+    chip.classList.add("on");
+    chip.innerHTML='<span class="account-dot"></span><span class="account-name"></span>';
+    chip.querySelector(".account-name").textContent=memberName(user);
+    chip.setAttribute("aria-label",L("حسابك — اضغط للخروج","Your account — tap to sign out"));
+  }else{
+    chip.classList.remove("on");
+    chip.innerHTML='<span class="account-name"></span>';
+    chip.querySelector(".account-name").textContent=L("دخول","Sign in");
+    chip.setAttribute("aria-label",L("تسجيل الدخول","Sign in"));
+  }
+}
+function openAccountSheet(){
+  var wrap=el("div","auth-wrap");wrap.id="accountWrap";
+  var card=el("div","auth-card account-card");
+  card.innerHTML='<div class="auth-logo">Creativity <b>Team</b></div><h2>حسابك</h2>'+
+    '<p class="auth-sub" id="accountEmail" dir="ltr"></p>'+
+    '<div class="uid-box">'+
+      '<div class="uid-label">'+L("معرّف الحساب (UID)","Account ID (UID)")+'</div>'+
+      '<div class="uid-value" id="accountUid" dir="ltr"></div>'+
+      '<button class="uid-copy" id="accountUidCopy" type="button">'+L("نسخ","Copy")+'</button>'+
+    '</div>'+
+    '<p class="auth-note">'+L("ابعت المعرّف ده لميوز عشان يتحط في قواعد التيم.","Send this ID so it can be added to the team rules.")+'</p>'+
+    '<p class="auth-note">'+L("الشات والأهداف بتتحفظ في تيم واحد ومشتركة مع الأعضاء التلاتة.","Chat and goals are stored once for the team and shared by all three members.")+'</p>'+
+    '<p class="auth-note build-line" id="sheetBuild">'+L("الإصدار ","Build ")+BUILD+' · '+BUILD_ID+'</p>'+
+    '<p class="auth-note" id="accountStatus"></p>'+
+    '<div class="pw-box">'+
+      '<div class="pw-title">'+L("تغيير كلمة المرور","Change password")+'</div>'+
+      '<input id="pwCurrent" class="auth-input" type="password" dir="ltr" autocomplete="current-password" placeholder="'+L("الباسورد الحالي","Current password")+'">'+
+      '<input id="pwNew" class="auth-input" type="password" dir="ltr" autocomplete="new-password" placeholder="'+L("الباسورد الجديد","New password")+'">'+
+      '<input id="pwConfirm" class="auth-input" type="password" dir="ltr" autocomplete="new-password" placeholder="'+L("تأكيد الباسورد الجديد","Confirm new password")+'">'+
+      '<div class="auth-error" id="pwError" role="alert"></div>'+
+      '<button class="auth-submit" id="pwSubmit" type="button">'+L("تغيير الباسورد","Change password")+'</button>'+
+    '</div>'+
+    '<button class="auth-submit" id="accountOut" type="button">'+L("تسجيل الخروج","Sign out")+'</button>'+
+    '<button class="auth-skip" id="accountClose" type="button">'+L("رجوع","Back")+'</button>';
+  wrap.appendChild(card);document.body.appendChild(wrap);
+  card.querySelector("#accountEmail").textContent=user?user.email:"";
+  var stEl=card.querySelector("#accountStatus");if(stEl)stEl.textContent=statusLine();
+  injectEyeCSS();addEyeToggles(card);
+  var uidEl=card.querySelector("#accountUid");uidEl.textContent=user?user.uid:"";
+  card.querySelector("#accountUidCopy").addEventListener("click",function(){
+    var uid=user?user.uid:"";if(!uid)return;
+    var done=function(){loud(L("اتنسخ المعرّف","ID copied"));};
+    var fallback=function(){
+      try{
+        var range=document.createRange();range.selectNodeContents(uidEl);
+        var sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+        if(document.execCommand("copy")){done();return;}
+      }catch(e){}
+      loud(L("اضغط مطوّل على المعرّف وانسخه","Long-press the ID and copy it"));
+    };
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(uid).then(done).catch(fallback);
+    }else fallback();
+  });
+  wrap.addEventListener("click",function(e){if(e.target===wrap)wrap.remove();});
+  card.querySelector("#accountClose").addEventListener("click",function(){wrap.remove();});
+  card.querySelector("#pwSubmit").addEventListener("click",function(){
+    if(!user||!fbauth)return;
+    var cur=card.querySelector("#pwCurrent").value||"";
+    var nw=card.querySelector("#pwNew").value||"";
+    var cf=card.querySelector("#pwConfirm").value||"";
+    var errEl=card.querySelector("#pwError"),btn=card.querySelector("#pwSubmit");
+    errEl.textContent="";
+    if(!cur||!nw||!cf){errEl.textContent=L("اكمل التلات خانات.","Fill all three fields.");return;}
+    if(nw!==cf){errEl.textContent=L("الباسورد الجديد وتأكيده مش زي بعض.","The new password and its confirmation do not match.");return;}
+    if(nw.length<6){errEl.textContent=L("الباسورد الجديد ضعيف — لازم ٦ حروف على الأقل.","The new password is weak — at least 6 characters.");return;}
+    btn.disabled=true;var label=btn.textContent;btn.textContent=L("جاري التغيير…","Saving…");
+    var cred=firebase.auth.EmailAuthProvider.credential(user.email,cur);
+    user.reauthenticateWithCredential(cred).then(function(){return user.updatePassword(nw);})
+      .then(function(){
+        card.querySelector("#pwCurrent").value="";card.querySelector("#pwNew").value="";card.querySelector("#pwConfirm").value="";
+        loud(L("اتغيرت كلمة المرور","Password changed"));
+      })
+      .catch(function(err){errEl.textContent=authErrorText(err);})
+      .then(function(){btn.disabled=false;btn.textContent=label;});
+  });
+  card.querySelector("#accountOut").addEventListener("click",function(){
+    if(fbauth)fbauth.signOut().catch(function(e){loud(errText(e));});
+    wrap.remove();
+  });
+}
+function bannerText(){
+  if(!fbauth||!fbauth.currentUser)
+    return L("وضع تجريبي: مفيش حساب — الرسايل بتتخزن على الجهاز بس ومش هتوصل للتيم","Demo mode: no account — messages stay on this device and do not reach the team");
+  if(connState==="online")
+    return L("متصل بالتيم — الرسايل والأهداف بتوصل للكل","Connected to the team — messages and goals reach everyone");
+  if(connState==="checking")
+    return L("بنجهز الاتصال بالتيم…","Connecting to the team…");
+  if(connState==="denied")
+    return L("الحساب ده مش عضو في التيم — مش مسموح له يقرا أو يكتب","This account is not a team member — it cannot read or write");
+  return L("مش قادرين نوصل لفايربيز — الرسايل مش هتتبعت","Cannot reach Firebase — messages will not be sent");
+}
+function paintBadges(){
+  // The demo badge may only appear once the page has positively established
+  // that it is in demo/local mode. While the state is unknown, show nothing.
+  var show=!!(fbauth&&!fbauth.currentUser&&(connState==="local"||connState==="offline"));
+  ["demo","demoSide"].forEach(function(id){
+    var el2=document.getElementById(id);
+    if(el2)el2.hidden=!show;
+  });
+}
+function paintBanner(){
+  paintBadges();
+  var note=document.querySelector(".local-note");
+  if(!note)return;
+  if(isRecording())return;
+  note.textContent=bannerText();
+  var warn=!!fbauth&&!!fbauth.currentUser&&connState!=="online";
+  note.classList.toggle("banner-warn",warn);
+  note.style.color=warn?"#ffd166":"";
+}
+function statusLine(){
+  if(!fbauth||!fbauth.currentUser)return L("الحالة: محلي — السبب: مفيش حساب مسجل","Status: local — reason: no signed-in account");
+  if(connState==="online")return L("الحالة: متصل","Status: connected");
+  if(connState==="checking")return L("الحالة: بنجهز الاتصال…","Status: connecting…");
+  if(connState==="denied")return L("الحالة: مرفوض — السبب: الحساب مش عضو في التيم","Status: denied — reason: account is not a team member");
+  return L("الحالة: محلي — السبب: ","Status: local — reason: ")+(connReason||"unknown");
+}
+function setConn(state,reason){
+  connState=state;connReason=reason||"";
+  console.warn("[teamspace] connection state:",state,reason||"");
+  paintBanner();paintComposer();
+  var st=document.getElementById("accountStatus");if(st)st.textContent=statusLine();
+}
+async function probeConn(){
+  if(!db||!fbauth||!fbauth.currentUser){ setConn("local","no-user"); return; }
+  if(isRecording()){ diag("probe-deferred"); setTimeout(probeConn,4000); return; }
+  setConn("checking");
+  try{
+    await db.doc(TEAM).get();
+    setConn("online");
+  }catch(e){
+    var c=(e&&e.code)||"unknown";
+    if(String(c).indexOf("permission-denied")>=0)setConn("denied",c);
+    else setConn("offline",c+" "+(e&&e.message||""));
+  }
+}
+function noteFor(){ paintBanner(); }
+
+/* ---------- shared data ---------- */
+function tsOf(v){
+  try{ if(!v)return 0; if(typeof v.toDate==="function")return v.toDate().getTime(); if(v.seconds)return v.seconds*1000; var d=new Date(v); return isNaN(d)?0:d.getTime(); }catch(e){return 0;}
+}
+function stamp(){ try{ var FV=firebase&&firebase.firestore&&firebase.firestore.FieldValue; if(FV&&typeof FV.serverTimestamp==="function") return FV.serverTimestamp(); }catch(e){} return new Date().toISOString(); }
+function memberName(u){
+  if(!u)return "—";
+  if(u.displayName)return u.displayName;
+  var e=u.email||"";var local=e.split("@")[0]||"";
+  var tag=local.split("+")[1]||"";
+  tag=tag.replace(/[._-]+/g," ").trim();
+  if(tag)return tag.charAt(0).toUpperCase()+tag.slice(1);
+  return local||"عضو";
+}
+function displayName(){ return memberName(user); }
+function onUser(u){
+  user=u||null;
+  window.__cloudUser=user?user.uid:null;
+  paintChip();
+  if(user){
+    mode="cloud";noteFor("cloud");
+    if(view==="proj"&&current)watchProject(current.id);
+  }else{
+    mode="cloud";noteFor("local");
+    unwatch();cloudGoals={};cloudMsgs={};
+    if(view==="proj"&&current)renderProject();
+  }
+}
+function unwatch(){
+  if(unsubMsgs){unsubMsgs();unsubMsgs=null;}
+  if(unsubGoals){unsubGoals();unsubGoals=null;}
+}
+function watchProject(id){
+  if(!db||!user){unwatch();return;}
+  unwatch();
+  unsubMsgs=db.collection(TEAM+"/projects/"+id+"/messages").orderBy("createdAt","asc").limit(300)
+    .onSnapshot(function(snap){
+      cloudMsgs[id]=snap.docs.map(function(d){var v=d.data();v.id=d.id;return v;});
+      if(isRecording()){recDeferred=true;diag("snapshot-deferred");return;}
+      diag("snapshot-render");
+      if(view==="proj"&&current&&current.id===id){var fd=$("feed");if(fd)renderCloudFeed(fd);}
+    },function(err){loud(errText(err));});
+  unsubGoals=db.collection(TEAM+"/projects/"+id+"/goals").orderBy("createdAt","asc")
+    .onSnapshot(function(snap){
+      var list=snap.docs.filter(function(d){return d.data().deleted!==true;}).map(function(d){var v=d.data();return {id:d.id,ar:v.text||"",en:v.text||"",done:!!v.done,cloud:true};});
+      cloudGoals[id]=list;
+      list.forEach(function(g){ if(g.done) state[g.id]={d:1,by:"cloud",at:new Date().toISOString()}; else delete state[g.id]; });
+      if(isRecording()){recDeferred=true;diag("goals-snapshot-deferred");return;}
+      if(view==="proj"&&current&&current.id===id){var fg=$("feed");if(fg)renderCloudFeed(fg);}
+    },function(err){loud(errText(err));});
+}
+function addGoalCloud(projectId,text){
+  if(!db||!user) return Promise.reject({code:"unavailable"});
+  return db.collection(TEAM+"/projects/"+projectId+"/goals").add({
+    text:text,done:false,deleted:false,createdBy:user.uid,createdByName:displayName(),createdAt:stamp()
+  });
+}
+function sendMessageCloud(text){
+  if(!db||!user) return Promise.reject({code:"unavailable"});
+  return db.collection(TEAM+"/projects/"+current.id+"/messages").add({
+    text:text,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:null
+  });
+}
+function fmtClock(v){
+  var t=tsOf(v);if(!t)return L("الآن","now");
+  try{return new Date(t).toLocaleTimeString(lang==="ar"?"ar-EG":"en-GB",{hour:"2-digit",minute:"2-digit"});}catch(e){return "";}
+}
+function feedSignature(){
+  var list=feedList();
+  return list.map(function(m){
+    var ts=m.createdAt?(m.createdAt.seconds||m.createdAt):"";
+    return (m.id||"")+"|"+(m.text||"").length+"|"+((m.attachment&&m.attachment.fileId)||"")+"|"+ts;
+  }).join(",");
+}
+function capturePlayback(){ return null; }
+function restorePlayback(){ /* playback lives in audioPool and survives re-renders */ }
+function feedList(){return (cloudMsgs[current.id]||[]).concat(pendingCloudMsgs[current.id]||[]);}
+function renderCloudFeed(feed){
+  var sig=feedSignature();
+  var list0=cloudMsgs[current.id]||[];
+  if(list0.length&&feed.dataset.sig===sig&&feed.querySelector(".msg")){
+    diag("feed-skip-identical");
+    return; // nothing changed: leave the DOM (and any playing clip) alone
+  }
+  var playing=capturePlayback(feed);
+  feed.dataset.sig=sig;
+  feed.innerHTML="";
+  var list=feedList();
+  if(!list.length){
+    var empty=el("div","cloud-empty");
+    empty.textContent=L("مفيش رسايل لسه في المشروع ده — ابدأ انت.","No messages here yet — start the conversation.");
+    feed.appendChild(empty);
+    return;
+  }
+  list.forEach(function(m){
+    var mine=user&&m.authorUid===user.uid;
+    var wrap=el("div","msg "+(mine?"me":"agent"));
+    var av=el("div","av",(m.authorName||"?").slice(0,1).toUpperCase());
+    av.title=m.authorName||"";
+    var holder=el("div");
+    var b=el("div","bubble");
+    var nm=el("div","name",(m.authorName||"—")+" · "+fmtClock(m.createdAt));
+    if(m.pending)nm.textContent+=" · "+L("بيتبعت…","Sending…");
+    nm.setAttribute("dir","auto");
+    b.appendChild(nm);
+    if(m.text){var tx=el("span");tx.setAttribute("dir","auto");tx.textContent=m.text;b.appendChild(tx);}
+    if(m.attachment)renderAttachment(b,m.attachment);
+    holder.appendChild(b);wrap.append(av,holder);feed.appendChild(wrap);
+  });
+  restorePlayback(feed,playing);
+  feed.scrollTop=feed.scrollHeight;
+  requestAnimationFrame(function(){feed.scrollTop=feed.scrollHeight;});
+}
+function toastError(err){
+  loud(errText(err));
+  console.error("cloud",err&&(err.code||err.message));
+}
+
+/* ---------- attachments ---------- */
+function humanSize(n){n=Number(n)||0;if(n<1024)return n+" B";if(n<1024*1024)return (n/1024).toFixed(0)+" KB";return (n/1048576).toFixed(1)+" MB";}
+function fileReader(file){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result));};r.onerror=function(){rej(r.error||new Error("read failed"));};r.readAsDataURL(file);});}
+function toBlob(canvas,type,q){return new Promise(function(res){canvas.toBlob(function(b){res(b);},type,q);});}
+async function prepareFile(file){
+  var info={blob:file,name:file.name||"file",type:file.type||"application/octet-stream",size:file.size,isImage:/^image\//.test(file.type)};
+  if(!info.isImage)return info;
+  try{
+    var bmp=await createImageBitmap(file);
+    var max=1400,scale=Math.min(1,max/Math.max(bmp.width,bmp.height));
+    var c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));
+    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    var q=0.85,out=await toBlob(c,"image/jpeg",q);
+    while(out&&out.size>400*1024&&q>0.4){q-=0.1;out=await toBlob(c,"image/jpeg",q);}
+    if(out){info.blob=out;info.size=out.size;info.type="image/jpeg";info.name=(file.name||"image").replace(/\.[^.]+$/,"")+".jpg";}
+  }catch(e){/* keep the original bytes */}
+  return info;
+}
+function pickAttachment(){
+  var input=document.createElement("input");
+  input.type="file";input.style.display="none";
+  input.addEventListener("change",async function(){
+    var f=input.files&&input.files[0];input.remove();
+    if(!f)return;
+    if(f.size>MAX_FILE){loud("الملف أكبر من الحد (2 ميجا)");return;}
+    var info=await prepareFile(f);
+    if(info.size>MAX_FILE){loud("الملف أكبر من الحد (2 ميجا)");return;}
+    pendingAttachment=info;
+    renderPendingFile();
+  });
+  document.body.appendChild(input);input.click();
+}
+function renderPendingFile(){
+  var host=$("pendingFile");
+  if(!host){
+    host=el("div","pending pending-file");host.id="pendingFile";host.hidden=true;
+    var composer=document.querySelector(".composer");
+    if(composer)composer.insertBefore(host,composer.firstChild);
+  }
+  host.innerHTML="";
+  if(!pendingAttachment){host.hidden=true;return;}
+  host.hidden=false;
+  var info=pendingAttachment;
+  if(info.isImage&&info.url===undefined)info.url=URL.createObjectURL(info.blob);
+  if(info.isImage){
+    var img=el("img","pending-thumb");img.src=info.url;img.alt="";
+    host.appendChild(img);
+  }else{
+    var ico=el("div","pending-file-icon","📎");host.appendChild(ico);
+  }
+  var meta=el("div","pending-meta");
+  meta.appendChild(el("div","pending-name",info.name));
+  meta.appendChild(el("div","pending-size",humanSize(info.size)));
+  host.appendChild(meta);
+  var bar=el("div","pending-progress");var fill=el("i");bar.appendChild(fill);bar.hidden=true;host.appendChild(bar);
+  var del=el("button","pdel","✕");del.type="button";del.setAttribute("aria-label",L("حذف المرفق","Remove attachment"));
+  del.addEventListener("click",function(){if(info.url)URL.revokeObjectURL(info.url);pendingAttachment=null;renderPendingFile();});
+  var send=el("button","psend",L("إرسال","Send"));send.type="button";
+  send.addEventListener("click",function(){sendAttachment();});
+  host.append(del,send);
+  host._fill=fill;host._bar=bar;
+}
+var encodeWorker=null;
+function getEncodeWorker(){
+  if(encodeWorker)return encodeWorker;
+  var src="self.onmessage=function(e){var bytes=new Uint8Array(e.data.buffer);var total=bytes.length;var parts=[];var SLICE=196608;var i=0;function step(){var end=Math.min(total,i+SLICE);var s='';var CH=8192;for(var j=i;j<end;j+=CH){s+=String.fromCharCode.apply(null,bytes.subarray(j,Math.min(end,j+CH)));}parts.push(btoa(s));i=end;self.postMessage({type:'progress',done:i,total:total});if(i<total){setTimeout(step,0);}else{self.postMessage({type:'done',b64:parts.join('')});}}step();};";
+  encodeWorker=new Worker(URL.createObjectURL(new Blob([src],{type:"text/javascript"})));
+  return encodeWorker;
+}
+function base64InWorker(buffer,onProgress){
+  return new Promise(function(res,rej){
+    var w=getEncodeWorker();
+    var t0=performance.now();
+    w.onmessage=function(e){
+      var d=e.data;
+      if(d.type==="progress"){ if(onProgress)onProgress(d.done/d.total); }
+      else if(d.type==="done"){ window.__lastEncodeMs=Math.round(performance.now()-t0); res(d.b64); }
+    };
+    w.onerror=function(err){ rej(err); };
+    w.postMessage({buffer:buffer},[buffer]);
+  });
+}
+function blobToBase64(blob){
+  return new Promise(function(res,rej){
+    var r=new FileReader();
+    r.onload=function(){var s=String(r.result);res(s.slice(s.indexOf(",")+1));};
+    r.onerror=function(){rej(r.error);};
+    r.readAsDataURL(blob);
+  });
+}
+async function uploadAttachment(info){
+  if(!db||!user) throw {code:"unavailable"};
+  var fileId="f"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  var base64=await blobToBase64(info.blob);
+  var chunks=Math.max(1,Math.ceil(base64.length/CHUNK_BYTES));
+  var writes=[db.doc(TEAM+"/files/"+fileId).set({
+    name:info.name,size:info.size,type:info.type,isImage:!!info.isImage,chunks:chunks,
+    ownerUid:user.uid,ownerName:displayName(),createdAt:stamp()
+  })];
+  for(var i=0;i<chunks;i++){
+    writes.push(db.doc(TEAM+"/files/"+fileId+"/chunks/"+String(i).padStart(4,"0")).set({data:base64.slice(i*CHUNK_BYTES,(i+1)*CHUNK_BYTES)}));
+  }
+  await Promise.all(writes);
+  return {fileId:fileId,name:info.name,size:info.size,type:info.type,isImage:!!info.isImage,chunks:chunks};
+}
+async function fetchAttachmentBlob(ref){
+  if(feedCache[ref.fileId])return feedCache[ref.fileId];
+  if(localFiles[ref.fileId]){
+    var lf=localFiles[ref.fileId];
+    var lurl=URL.createObjectURL(lf.blob);feedCache[ref.fileId]=lurl;return lurl;
+  }
+  var snap=await db.collection(TEAM+"/files/"+ref.fileId+"/chunks").get();
+  var parts=snap.docs.slice().sort(function(a,b){return a.id<b.id?-1:1;}).map(function(d){return d.data().data;});
+  var bin=atob(parts.join(""));
+  var bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  var url=URL.createObjectURL(new Blob([bytes],{type:ref.type||"application/octet-stream"}));
+  feedCache[ref.fileId]=url;return url;
+}
+function renderAttachment(bubble,ref){
+  var box=el("div","attach");
+  if(ref.isImage){
+    var img=el("img","attach-img");img.alt=ref.name||"";img.src="";
+    img.style.maxWidth="100%";img.style.borderRadius="16px";img.style.display="block";
+    box.appendChild(img);
+    img.addEventListener("load",function(){var f=document.getElementById("feed");if(f)f.scrollTop=f.scrollHeight;});
+    fetchAttachmentBlob(ref).then(function(u){img.src=u;}).catch(function(e){box.appendChild(el("div","attach-fail",L("الصورة مش راضية تحمل","Image failed to load")));console.error(e);});
+  }else if((ref.type||"").indexOf("audio/")===0){
+    renderAudioPlayer(box,ref);
+  }else{
+    var row=el("div","attach-file");
+    row.appendChild(el("div","attach-icon","📄"));
+    var meta=el("div","attach-meta");
+    meta.appendChild(el("div","attach-name",ref.name||"file"));
+    meta.appendChild(el("div","attach-size",humanSize(ref.size)));
+    row.appendChild(meta);
+    var dl=el("button","attach-dl",L("تحميل","Download"));dl.type="button";
+    dl.addEventListener("click",function(){
+      dl.disabled=true;dl.textContent=L("جاري التحميل…","Loading…");
+      fetchAttachmentBlob(ref).then(function(u){
+        var a=document.createElement("a");a.href=u;a.download=ref.name||"file";document.body.appendChild(a);a.click();a.remove();
+        dl.disabled=false;dl.textContent=L("تحميل","Download");
+      }).catch(function(e){dl.disabled=false;dl.textContent=L("تحميل","Download");toastError(e);});
+    });
+    row.appendChild(dl);box.appendChild(row);
+  }
+  bubble.appendChild(box);
+}
+
+/* ---------- custom glass audio player ---------- */
+var audioPool={};
+function injectEyeCSS(){
+  if(document.getElementById("tsEyeCSS"))return;
+  var st=document.createElement("style");st.id="tsEyeCSS";
+  st.textContent=".pw-wrap{position:relative;display:block}"+
+    ".pw-eye{position:absolute;top:50%;right:10px;transform:translateY(-50%);width:28px;height:28px;padding:0;"+
+    "display:flex;align-items:center;justify-content:center;border-radius:50%;cursor:pointer;"+
+    "border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:rgba(255,255,255,.75);"+
+    "-webkit-tap-highlight-color:transparent}"+
+    ".pw-eye svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7}"+
+    ".pw-eye.on{color:#5be3b0;border-color:rgba(91,227,176,.45)}"+
+    ".pw-wrap input{padding-right:44px}";
+  document.head.appendChild(st);
+}
+function injectPlayerCSS(){
+  if(document.getElementById("tsPlayerCSS"))return;
+  var st=document.createElement("style");st.id="tsPlayerCSS";
+  st.textContent=
+    ".tgp{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;border-radius:16px;"+
+    "background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);"+
+    "-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);min-width:210px;max-width:100%}"+
+    ".tgp-btn{flex:0 0 34px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.25);"+
+    "background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center;"+
+    "cursor:pointer;padding:0;line-height:1;font-size:13px;-webkit-tap-highlight-color:transparent}"+
+    ".tgp-btn:active{transform:scale(.96)}"+
+    ".tgp-btn svg{width:14px;height:14px;fill:currentColor}"+
+    ".tgp-mid{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px}"+
+    ".tgp-track{position:relative;height:4px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden;cursor:pointer}"+
+    ".tgp-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;background:#5be3b0}"+
+    ".tgp-time{font-size:11px;opacity:.75;letter-spacing:.2px;direction:ltr;text-align:left}"+
+    ".tgp-load{font-size:12px;opacity:.7}";
+  document.head.appendChild(st);
+}
+function fmtSec(s){
+  if(!isFinite(s)||s<0)s=0;
+  var m=Math.floor(s/60),r=Math.round(s%60);if(r===60){m++;r=0;}
+  return m+":"+(r<10?"0":"")+r;
+}
+function audioFor(ref){
+  var key=ref.fileId||"";
+  if(audioPool[key])return audioPool[key];
+  var entry={audio:new Audio(),url:null,ready:false,error:false,playing:false};
+  entry.audio.preload="metadata";
+  entry.audio.dataset.file=key;
+  audioPool[key]=entry;
+  if(ref.localUrl){entry.url=ref.localUrl;entry.audio.src=ref.localUrl;entry.ready=true;return entry;}
+  fetchAttachmentBlob(ref).then(function(u){
+    entry.url=u;entry.audio.src=u;entry.ready=true;
+    var ui=document.querySelector('.tgp[data-file="'+key+'"]');
+    if(ui)ui.dispatchEvent(new CustomEvent("tgp-ready"));
+  }).catch(function(e){
+    entry.error=true;
+    var ui=document.querySelector('.tgp[data-file="'+key+'"]');
+    if(ui)ui.dispatchEvent(new CustomEvent("tgp-error"));
+    console.error(e);
+  });
+  return entry;
+}
+function renderAudioPlayer(box,ref){
+  injectPlayerCSS();
+  var entry=audioFor(ref);
+  var a=entry.audio;
+  var wrap=el("div","tgp");wrap.dataset.file=ref.fileId||"";
+  var btn=el("button","tgp-btn");btn.type="button";
+  var mid=el("div","tgp-mid");
+  var track=el("div","tgp-track");var fill=el("i","tgp-fill");track.appendChild(fill);
+  var time=el("div","tgp-time","0:00 / 0:00");
+  mid.append(track,time);wrap.append(btn,mid);box.appendChild(wrap);
+  function icon(){
+    btn.innerHTML=a.paused
+      ? '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+    btn.setAttribute("aria-label",a.paused?L("تشغيل","Play"):L("إيقاف","Pause"));
+  }
+  function paint(){
+    var d=isFinite(a.duration)?a.duration:0;
+    var p=d?a.currentTime/d:0;
+    fill.style.width=Math.max(0,Math.min(100,p*100))+"%";
+    time.textContent=fmtSec(a.currentTime)+" / "+fmtSec(d);
+    icon();
+  }
+  if(!entry.ready&&!entry.error){
+    time.textContent=L("بيتحمل…","Loading…");
+  }
+  wrap.addEventListener("tgp-ready",paint);
+  wrap.addEventListener("tgp-error",function(){time.textContent=L("التسجيل مش راضي يحمل","Recording failed to load");});
+  a.addEventListener("timeupdate",paint);
+  a.addEventListener("durationchange",paint);
+  a.addEventListener("play",paint);
+  a.addEventListener("pause",paint);
+  a.addEventListener("ended",function(){a.currentTime=0;paint();});
+  btn.addEventListener("click",function(ev){
+    ev.preventDefault();ev.stopPropagation();
+    if(entry.error)return;
+    if(a.paused){a.play().catch(function(e){console.error(e);});}else{a.pause();}
+  });
+  track.addEventListener("click",function(ev){
+    if(!isFinite(a.duration)||!a.duration)return;
+    var r=track.getBoundingClientRect();
+    var x=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width));
+    a.currentTime=x*a.duration;paint();
+  });
+  paint();
+  return wrap;
+}
+
+/* ---------- hooks into the page ---------- */
+function hooks(){
+  var _renderProject=renderProject;
+  renderProject=function(){
+    _renderProject();
+    try{
+      var f0=$("feed");if(f0)f0.dataset.sig="";
+      if(mode==="cloud"&&user&&current)renderCloudFeed(f0);
+      paintBanner();
+    }catch(e){console.error(e);}
+  };
+  window.addEventListener("focus",paintComposer);
+  var _sendChatMessage=sendChatMessage;
+  sendChatMessage=function(){
+    if(user&&current){
+      var input=$("messageInput");
+      var text=input?input.value.trim():"";
+      if(!text)return;
+      if(connState!=="online"){
+        loud(L("مش متصلين بالتيم — الرسالة مش هتتبعت. ","Not connected to the team — the message was not sent. ")+statusLine());
+        if(connState==="offline")probeConn();
+        return;
+      }
+      input.value="";
+      sendMessageCloud(text).then(function(){var f=$("feed");if(f)f.scrollTop=f.scrollHeight;})
+        .catch(function(err){
+          if(input)input.value=text;
+          toastError(err);
+          var c=(err&&err.code)||"";
+          if(c.indexOf("unavailable")>=0||c.indexOf("network")>=0||c.indexOf("deadline")>=0)probeConn();
+        });
+      return;
+    }
+    return _sendChatMessage();
+  };
+  var _addGoal=addGoal;
+  addGoal=function(){
+    if(user&&current){
+      var input=$("goalInput");var v=input?input.value.trim():"";
+      if(!v){if(input)input.focus();return;}
+      input.value="";
+      addGoalCloud(current.id,v).then(function(){setGoalsOpen(true);}).catch(function(err){if(input)input.value=v;toastError(err);});
+      return;
+    }
+    return _addGoal();
+  };
+  var _deleteGoal=deleteGoal;
+  deleteGoal=function(pid,tid){
+    var g=(cloudGoals[pid]||[]).filter(function(x){return x.id===tid;})[0];
+    if(user&&g){
+      db.doc(TEAM+"/projects/"+pid+"/goals/"+tid).update({deleted:true,deletedAt:stamp(),deletedBy:user.uid}).then(function(){
+        customState.goalBin=(customState.goalBin||[]).concat({id:makeId("bin"),projectId:pid,task:{id:tid,ar:g.ar,en:g.en},index:0,builtin:false,cloud:true,deletedBy:user.uid,at:new Date().toISOString()});
+        saveCustom();
+        loud(L("اتنقلت للمحذوفات — تقدر ترجعها","Moved to the bin — you can restore it"));
+      }).catch(toastError);
+      return;
+    }
+    if(user){loud(L("الهدف ده من قالب المشروع — مش محفوظ على التيم، فمش بيتحذف للكل","This goal belongs to the project template — it is not stored for the team, so it cannot be deleted for everyone"));return;}
+    return _deleteGoal(pid,tid);
+  };
+  var _restoreGoal=restoreGoal;
+  restoreGoal=function(binId){
+    var bin=customState.goalBin||[];
+    var entry=bin.filter(function(x){return x.id===binId;})[0];
+    if(user&&entry&&entry.cloud){
+      if(entry.deletedBy&&user&&entry.deletedBy!==user.uid){loud(L("الحذف ده من عضو تاني — هو اللي يقدر يرجعه","Another member deleted this one — only they can restore it"));return;}
+      db.doc(TEAM+"/projects/"+entry.projectId+"/goals/"+entry.task.id).update({deleted:false,deletedAt:null,deletedBy:null}).then(function(){
+        customState.goalBin=bin.filter(function(x){return x.id!==binId;});saveCustom();renderSection();
+        loud(L("رجعت مكانها","Restored"));
+      }).catch(toastError);
+      return;
+    }
+    if(user){loud(L("الحذف ده محلي ومش على التيم","That deletion is local only, not on the team"));return;}
+    return _restoreGoal(binId);
+  };
+  var _sendPendingClip=sendPendingClip;
+  sendPendingClip=async function(){
+    if(user&&current&&pendingClip){
+      var clip=pendingClip;
+      if(clip.blob&&clip.blob.size>MAX_FILE){loud(L("التسجيل أكبر من ٢ ميجا — سجّل مقطع أقصر","The recording is over 2 MB — record a shorter clip"));return;}
+      if(clip.sending)return;
+      clip.sending=true;
+      var host=document.getElementById("pendingClip");
+      var timeEl=host?host.querySelector(".ptime"):null;
+      var sendBtn=host?host.querySelector(".psend"):null;
+      var delBtn=host?host.querySelector(".pdel"):null;
+      var original=timeEl?timeEl.textContent:"";
+      if(sendBtn)sendBtn.disabled=true;
+      if(delBtn)delBtn.disabled=true;
+      diag("voice-upload-start",clip.blob.size);
+      if(timeEl)timeEl.textContent=L("بيتبعت…","Sending…");
+      var pid=current.id;
+      var tempId="t"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+      var tempMsg={id:tempId,authorUid:user.uid,authorName:displayName(),createdAt:Date.now(),pending:true,attachment:{fileId:tempId,name:"voice.webm",size:clip.blob.size,type:clip.mimeType||"audio/webm",isImage:false,localUrl:URL.createObjectURL(clip.blob)}};
+      (pendingCloudMsgs[pid]=pendingCloudMsgs[pid]||[]).push(tempMsg);
+      clearPendingClip();
+      var f=$("feed");if(f){f.dataset.sig="";renderCloudFeed(f);}
+      var guardFired=false,guardTimer=null;
+      var writeChain=(async function(){
+        var vref=await uploadAttachment({blob:clip.blob,name:"voice-"+Date.now().toString(36)+".webm",size:clip.blob.size,type:clip.mimeType||"audio/webm",isImage:false});
+        await db.collection(TEAM+"/projects/"+pid+"/messages").add({text:"",authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:vref});
+        return true;
+      })();
+      guardTimer=setTimeout(function(){
+        guardFired=true;
+        pendingCloudMsgs[pid]=(pendingCloudMsgs[pid]||[]).filter(function(m){return m.id!==tempId;});
+        var fg=$("feed");if(fg){fg.dataset.sig="";renderCloudFeed(fg);}
+        clip.sending=false;
+        if(!pendingClip)setPendingClip(clip);
+        loud(L("الاتصال مقطوع — التسجيل رجع للكومبوزر، ابعته تاني لما النت يرجع","The connection dropped — the clip is back in the composer, send it again when the network returns"));
+      },10000);
+      try{
+        await writeChain;
+        clearTimeout(guardTimer);
+        if(!guardFired){
+          diag("voice-upload-done");
+          pendingCloudMsgs[pid]=(pendingCloudMsgs[pid]||[]).filter(function(m){return m.id!==tempId;});var f2=$("feed");if(f2){f2.dataset.sig="";renderCloudFeed(f2);}
+          clearPendingClip();
+        }
+      }catch(err){
+        clearTimeout(guardTimer);
+        if(guardFired)return;
+        clip.sending=false;
+        if(timeEl)timeEl.textContent=original;
+        if(sendBtn)sendBtn.disabled=false;
+        if(delBtn)delBtn.disabled=false;
+        diag("voice-upload-failed",(err&&err.code)||"");
+        pendingCloudMsgs[pid]=(pendingCloudMsgs[pid]||[]).filter(function(m){return m.id!==tempId;});var f3=$("feed");if(f3){f3.dataset.sig="";renderCloudFeed(f3);}
+        setPendingClip(clip);
+        toastError(err);
+      }
+      return;
+    }
+    return _sendPendingClip();
+  };
+  var _setPendingClip=setPendingClip;
+  setPendingClip=function(clip){
+    _setPendingClip(clip);
+    diag("recording-finished",clip&&clip.blob?clip.blob.size:0);
+    if(recDeferred){recDeferred=false;if(view==="proj"&&current)renderProject();}
+  };
+  var _openProject=openProject;
+  openProject=function(id){
+    _openProject(id);
+    if(mode==="cloud"&&user)watchProject(id);
+  };
+  var _applyLang=applyLang;
+  applyLang=function(){
+    _applyLang();
+    paintChip();paintAuth();
+    var ab=$("attachBtn");if(ab)ab.setAttribute("aria-label",L("إرفاق ملف","Attach a file"));
+    if(pendingAttachment)renderPendingFile();
+    if(mode==="cloud"&&user&&view==="proj"&&current)renderCloudFeed($("feed"));
+  };
+  document.getElementById("tasks").addEventListener("change",function(e){
+    var id=e.target&&e.target.id;if(!id||!current)return;
+    var g=(cloudGoals[current.id]||[]).filter(function(x){return x.id===id;})[0];
+    if(!g||!user)return;
+    db.doc(TEAM+"/projects/"+current.id+"/goals/"+id).update({done:!!e.target.checked}).catch(toastError);
+  },true);
+}
+function addAttachButton(){
+  var box=document.querySelector(".composer .box");
+  if(!box||$("attachBtn"))return;
+  var btn=el("button","mic attach-btn");btn.id="attachBtn";btn.type="button";
+  btn.setAttribute("aria-label",L("إرفاق ملف","Attach a file"));
+  btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" style="width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M20 11.5 12.6 19a4.6 4.6 0 0 1-6.5-6.5l7.6-7.6a3.1 3.1 0 0 1 4.4 4.4l-7.5 7.5a1.6 1.6 0 0 1-2.3-2.3l6.9-6.9"/></svg>';
+  btn.addEventListener("click",pickAttachment);
+  var mic=$("startRecording");
+  if(mic)box.insertBefore(btn,mic);else box.appendChild(btn);
+}
+function maybePromptAuth(){
+  if(authOpen||user)return;
+  var dismissed=false;
+  try{dismissed=localStorage.getItem(DISMISS_KEY)==="1";}catch(e){}
+  if(dismissed)return;
+  openAuth("signin");
+}
+var diagLog=[];
+function diag(ev,extra){
+  try{
+    diagLog.push({t:Math.round(performance.now()),ev:ev,d:extra===undefined?null:extra,rec:isRecording()});
+    if(diagLog.length>80)diagLog.shift();
+  }catch(e){}
+}
+window.__tsDiag=function(){return diagLog.slice();};
+function isRecording(){
+  var bar=document.getElementById("recBar");
+  return !!(bar&&bar.classList.contains("on"));
+}
+function addEyeToggles(root){
+  var scope=root||document;
+  var inputs=scope.querySelectorAll('input[type="password"]');
+  for(var i=0;i<inputs.length;i++){
+    (function(inp){
+      if(inp.dataset.eye)return;
+      inp.dataset.eye="1";
+      var wrap=document.createElement("span");wrap.className="pw-wrap";
+      inp.parentNode.insertBefore(wrap,inp);
+      wrap.appendChild(inp);
+      var b=document.createElement("button");b.type="button";b.className="pw-eye";
+      b.setAttribute("aria-label",L("إظهار الباسورد","Show password"));
+      b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5 5.5 12 5.5 22.5 12 22.5 12 19 18.5 12 18.5 1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>';
+      b.addEventListener("click",function(ev){
+        ev.preventDefault();ev.stopPropagation();
+        var target=wrap.querySelector("input");
+        if(!target)return;
+        var s1=target.selectionStart,s2=target.selectionEnd;
+        var showing=target.type==="text";
+        target.type=showing?"password":"text";
+        b.classList.toggle("on",!showing);
+        b.setAttribute("aria-label",showing?L("إظهار الباسورد","Show password"):L("إخفاء الباسورد","Hide password"));
+        try{target.focus();target.setSelectionRange(s1,s2);}catch(e){}
+      });
+      wrap.appendChild(b);
+    })(inputs[i]);
+  }
+}
+function readyForWrites(){ return !user || (!!db && connState==="online"); }
+function paintComposer(){
+  var send=document.getElementById("sendMessage");
+  if(!send)return;
+  if(isRecording())return;
+  var ok=readyForWrites();
+  send.disabled=!ok;
+  send.setAttribute("aria-disabled",ok?"false":"true");
+  send.title=ok?"":(user&&connState==="denied"
+    ? L("الحساب مش عضو في التيم","This account is not a team member")
+    : L("لسه بنجهز الاتصال — استنى ثانية","Still connecting — one moment"));
+}
+function capInputs(){
+  var mi=document.getElementById("messageInput");
+  if(mi&&!mi.getAttribute("maxlength"))mi.setAttribute("maxlength","4000");
+  var gi=document.getElementById("goalInput");
+  if(gi&&!gi.getAttribute("maxlength"))gi.setAttribute("maxlength","500");
+}
+async function boot(){
+  buildAuthUI();accountChip();buildPill();addAttachButton();hooks();capInputs();paintComposer();paintBadges();injectEyeCSS();addEyeToggles(document);
+  try{
+    if(!window.firebase){
+      await loadScript(SDK+"firebase-app-compat.js");
+      await loadScript(SDK+"firebase-auth-compat.js");
+      await loadScript(SDK+"firebase-firestore-compat.js");
+    }
+    if(!window.firebase||!firebase.initializeApp)throw new Error("sdk missing");
+    firebase.initializeApp(FBCONFIG);
+    fbauth=firebase.auth();fbstore=firebase.firestore();db=fbstore;
+    try{fbstore.enablePersistence({synchronizeTabs:true}).catch(function(){});}catch(e){}
+    mode="cloud";
+    fbauth.getRedirectResult().catch(function(err){
+      var code=(err&&(err.code||err.message))||"";
+      if(!code)return;
+      if(code.indexOf("account-exists-with-different-credential")>=0)
+        setAuthError(L("الإيميل ده مسجل بطريقة دخول تانية — جرّب بالإيميل والباسورد.","That email is registered with another sign-in method — use email and password."));
+      else setAuthError(authErrorText(err));
+    });
+    paintComposer();
+    window.addEventListener("online",probeConn);
+    window.addEventListener("offline",function(){setConn("offline","browser offline");});
+    fbauth.onAuthStateChanged(function(u){
+      onUser(u);
+      if(u)probeConn();else setConn("local","no-user");
+      paintComposer();
+      if(!u)maybePromptAuth();
+    });
+  }catch(e){
+    mode="offline";setConn("offline","sdk init failed: "+(e&&e.message||""));console.warn("shared mode off:",e&&e.message);
+  }
+}
+window.renderAttachmentInto=renderAttachment;
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+})();
