@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v40 -->
+<!-- build v42 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -448,6 +448,9 @@ html{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:99px}
 ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.3)}
+.nav{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent;background:transparent}
+.nav::-webkit-scrollbar{height:3px}
+.nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16)}
 .app{height:100dvh;padding-bottom:0}
 .composer{padding-bottom:max(12px, env(safe-area-inset-bottom,0px));background:transparent}
 .panel-body{overflow:hidden;max-height:0;opacity:0;transition:max-height .2s var(--smooth),opacity .2s var(--smooth)}
@@ -1155,6 +1158,10 @@ function renderList(){
     const foot=document.createElement('div');foot.className='cfoot';const pctEl=document.createElement('span');pctEl.className='cpct';pctEl.textContent=pct+'%';const taskEl=document.createElement('span');taskEl.textContent=open?T('openTasks')(open):T('allDone');const stack=document.createElement('span');stack.className='cavs';stack.append(createAvatar('eslam','cav me','span'),createAvatar('instinct','cav ag','span'),createAvatar('muse','cav','span'));foot.append(pctEl,taskEl,stack);el.append(desc,bar,foot);attachCardMenu(el,p,()=>openProject(p.id));box.appendChild(el);
   });
   updateCounts();updateListAction();
+  // (v42) each tab keeps its own scroll position
+  const sk='ts.scroll.'+section;
+  try{const saved=localStorage.getItem(sk);box.scrollTop=saved===null?0:+saved;}catch(e){}
+  box.onscroll=()=>{try{localStorage.setItem(sk,box.scrollTop);}catch(e){}};
 }
 function updateListAction(){
   const button=document.getElementById('listAdd'),label=document.getElementById('listAddLabel');
@@ -1493,7 +1500,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=40"></script>
+<script src="./cloud.js?v=42"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
