@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v33 -->
+<!-- build v34 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -839,6 +839,20 @@ function openTrash(){goToSection('trash');}
 function showRecordingStatus(message){const el=document.getElementById('recordingStatus');el.textContent=message;if(message){clearTimeout(showRecordingStatus.timer);showRecordingStatus.timer=setTimeout(()=>{if(!recording)el.textContent='';},5000);}}
 let recorder=null,recordingStream=null,recordingChunks=[],recordingStartedAt=0,recordingProjectId=null,recordingTimer=null,recording=false;
 let audioCtx=null,analyser=null,waveRaf=null,waveLevels=[];
+// A single AudioContext is created up front and resumed on the first touch
+// anywhere in the page. Tapping the mic then finds it already running, so the
+// start of the recording is not interrupted by building an audio graph.
+let warmCtx=null;
+function ensureWarmCtx(){
+  try{
+    if(!warmCtx){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;warmCtx=new Ctx({latencyHint:'interactive'});}
+    if(warmCtx.state==='suspended')warmCtx.resume().catch(()=>{});
+    return warmCtx;
+  }catch(e){return null;}
+}
+['pointerdown','touchstart','keydown','click'].forEach(function(ev){
+  window.addEventListener(ev,function(){ensureWarmCtx();},{passive:true,once:false});
+});
 let pendingClip=null;
 const WAVE_BARS=24;
 function buildWaveBars(){
@@ -886,7 +900,8 @@ function stopWaveLoop(){
 function teardownAudio(){
   if(waveRaf){cancelAnimationFrame(waveRaf);waveRaf=null;}
   analyser=null;
-  if(audioCtx){try{audioCtx.close();}catch(e){}audioCtx=null;}
+  // keep the shared context alive: closing it would make the next tap build a
+  // fresh one and hitch again
 }
 function updateRecordingLabel(){
   if(!recording)return;
@@ -912,28 +927,31 @@ async function startRecording(){
     let options={};
     if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/mp4'))options.mimeType='audio/mp4';
     else if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))options.mimeType='audio/webm;codecs=opus';
-    // Build the analyser graph first: creating an AudioContext after recorder.start()
-    // can glitch the first moment of the recording on phones.
+    // Start the encoder first: nothing may touch the audio graph before it.
+    recorder=new MediaRecorder(recordingStream,options);recordingChunks=[];recordingProjectId=current.id;recordingStartedAt=Date.now();recording=true;
+    window.__chunkTimes=[];
+    recorder.addEventListener('dataavailable',event=>{
+      if(event.data&&event.data.size){recordingChunks.push(event.data);window.__chunkTimes.push(Math.round(performance.now()));}
+    });
+    recorder.addEventListener('stop',finishRecording,{once:true});
+    recorder.start(250);
+    // Cheap first frame: static bars, no analyser maths, no layout thrash.
+    buildWaveBars();
+    const bars0=document.getElementById('recWave').children;
+    for(let i=0;i<bars0.length;i++)bars0[i].style.height='6px';
+    setRecordingUI(true);updateRecordingLabel();
+    recordingTimer=setInterval(updateRecordingLabel,250);
+    // Wire the meter afterwards, from the pre-warmed context when possible.
     let waveReady=false;
     try{
-      const Ctx=window.AudioContext||window.webkitAudioContext;
-      if(!Ctx)throw new Error('no audio context');
-      audioCtx=new Ctx({latencyHint:'interactive'});
+      audioCtx=ensureWarmCtx()||warmCtx;
+      if(!audioCtx)throw new Error('no audio context');
+      if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
       analyser=audioCtx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=0.6;
       audioCtx.createMediaStreamSource(recordingStream).connect(analyser);
-      // Never let the meter hold up the recording: resume in the background and
-      // carry on after at most 300ms if the context refuses to start.
-      if(audioCtx.state==='suspended'){
-        try{ await Promise.race([audioCtx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,300))]); }catch(e){}
-      }
       waveReady=true;
     }catch(e){}
-    recorder=new MediaRecorder(recordingStream,options);recordingChunks=[];recordingProjectId=current.id;recordingStartedAt=Date.now();recording=true;
-    recorder.addEventListener('dataavailable',event=>{if(event.data&&event.data.size)recordingChunks.push(event.data);});
-    recorder.addEventListener('stop',finishRecording,{once:true});recorder.start();
-    buildWaveBars();setWaveLevels(0);setRecordingUI(true);updateRecordingLabel();
-    recordingTimer=setInterval(updateRecordingLabel,250);
-    if(waveReady)startWaveLoop();else startFallbackWave();
+    if(waveReady)setTimeout(()=>{if(recording)startWaveLoop();},120);else startFallbackWave();
   }catch(error){
     if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;
     teardownAudio();setRecordingUI(false);
@@ -942,7 +960,7 @@ async function startRecording(){
   }
 }
 function stopRecording(){if(recorder&&recording&&recorder.state!=='inactive'){try{recorder.stop();}catch(e){showRecordingStatus(T('micError'));}}}
-window.__recState=function(){return {recording:recording,chunks:recordingChunks.length,elapsed:recording?Date.now()-recordingStartedAt:0,state:recorder?recorder.state:"none"};};
+window.__recState=function(){return {recording:recording,chunks:recordingChunks.length,elapsed:recording?Date.now()-recordingStartedAt:0,state:recorder?recorder.state:"none",chunkTimes:(window.__chunkTimes||[]).slice()};};
 async function finishRecording(){
   const target=recordingProjectId,durationMs=Math.max(0,Date.now()-recordingStartedAt),type=(recordingChunks[0]&&recordingChunks[0].type)||(recorder&&recorder.mimeType)||'audio/webm';
   const chunks=recordingChunks;recordingChunks=[];if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;
@@ -1377,7 +1395,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=33"></script>
+<script src="./cloud.js?v=34"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));

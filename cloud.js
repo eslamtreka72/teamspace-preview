@@ -13,7 +13,7 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v33";
+var BUILD="v34";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -424,26 +424,8 @@ function feedSignature(){
   var list=cloudMsgs[current.id]||[];
   return list.map(function(m){return (m.id||"")+"|"+(m.text||"").length+"|"+((m.attachment&&m.attachment.fileId)||"");}).join(",");
 }
-function capturePlayback(feed){
-  var out=null;
-  var audios=feed.querySelectorAll("audio");
-  for(var i=0;i<audios.length;i++){
-    var a=audios[i];
-    if(a.dataset.file&&(!a.paused||a.currentTime>0)){out={file:a.dataset.file,time:a.currentTime,paused:a.paused};break;}
-  }
-  return out;
-}
-function restorePlayback(feed,state){
-  if(!state)return;
-  var audios=feed.querySelectorAll("audio");
-  for(var i=0;i<audios.length;i++){
-    var a=audios[i];
-    if(a.dataset.file===state.file){
-      try{ a.currentTime=state.time||0; if(!state.paused)a.play().catch(function(){}); }catch(e){}
-      return;
-    }
-  }
-}
+function capturePlayback(){ return null; }
+function restorePlayback(){ /* playback lives in audioPool and survives re-renders */ }
 function renderCloudFeed(feed){
   var sig=feedSignature();
   var list0=cloudMsgs[current.id]||[];
@@ -614,17 +596,7 @@ function renderAttachment(bubble,ref){
     img.addEventListener("load",function(){var f=document.getElementById("feed");if(f)f.scrollTop=f.scrollHeight;});
     fetchAttachmentBlob(ref).then(function(u){img.src=u;}).catch(function(e){box.appendChild(el("div","attach-fail",L("الصورة مش راضية تحمل","Image failed to load")));console.error(e);});
   }else if((ref.type||"").indexOf("audio/")===0){
-    var load=el("div","attach-fail",L("بيتحمل التسجيل…","Loading the recording…"));
-    box.appendChild(load);
-    var au=el("audio","attach-audio");au.controls=true;au.preload="metadata";
-    au.dataset.file=ref.fileId||"";
-    au.style.maxWidth="100%";au.style.width="240px";au.hidden=true;box.appendChild(au);
-    fetchAttachmentBlob(ref).then(function(u){
-      au.src=u;au.hidden=false;if(load.parentNode)load.parentNode.removeChild(load);
-    }).catch(function(e){
-      if(load.parentNode)load.parentNode.removeChild(load);
-      box.appendChild(el("div","attach-fail",L("التسجيل مش راضي يحمل","Recording failed to load")));console.error(e);
-    });
+    renderAudioPlayer(box,ref);
   }else{
     var row=el("div","attach-file");
     row.appendChild(el("div","attach-icon","📄"));
@@ -643,6 +615,99 @@ function renderAttachment(bubble,ref){
     row.appendChild(dl);box.appendChild(row);
   }
   bubble.appendChild(box);
+}
+
+/* ---------- custom glass audio player ---------- */
+var audioPool={};
+function injectPlayerCSS(){
+  if(document.getElementById("tsPlayerCSS"))return;
+  var st=document.createElement("style");st.id="tsPlayerCSS";
+  st.textContent=
+    ".tgp{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;border-radius:16px;"+
+    "background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);"+
+    "-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);min-width:210px;max-width:100%}"+
+    ".tgp-btn{flex:0 0 34px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.25);"+
+    "background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center;"+
+    "cursor:pointer;padding:0;line-height:1;font-size:13px;-webkit-tap-highlight-color:transparent}"+
+    ".tgp-btn:active{transform:scale(.96)}"+
+    ".tgp-btn svg{width:14px;height:14px;fill:currentColor}"+
+    ".tgp-mid{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px}"+
+    ".tgp-track{position:relative;height:4px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden;cursor:pointer}"+
+    ".tgp-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;background:#5be3b0}"+
+    ".tgp-time{font-size:11px;opacity:.75;letter-spacing:.2px;direction:ltr;text-align:left}"+
+    ".tgp-load{font-size:12px;opacity:.7}";
+  document.head.appendChild(st);
+}
+function fmtSec(s){
+  if(!isFinite(s)||s<0)s=0;
+  var m=Math.floor(s/60),r=Math.round(s%60);if(r===60){m++;r=0;}
+  return m+":"+(r<10?"0":"")+r;
+}
+function audioFor(ref){
+  var key=ref.fileId||"";
+  if(audioPool[key])return audioPool[key];
+  var entry={audio:new Audio(),url:null,ready:false,error:false,playing:false};
+  entry.audio.preload="metadata";
+  entry.audio.dataset.file=key;
+  audioPool[key]=entry;
+  fetchAttachmentBlob(ref).then(function(u){
+    entry.url=u;entry.audio.src=u;entry.ready=true;
+    var ui=document.querySelector('.tgp[data-file="'+key+'"]');
+    if(ui)ui.dispatchEvent(new CustomEvent("tgp-ready"));
+  }).catch(function(e){
+    entry.error=true;
+    var ui=document.querySelector('.tgp[data-file="'+key+'"]');
+    if(ui)ui.dispatchEvent(new CustomEvent("tgp-error"));
+    console.error(e);
+  });
+  return entry;
+}
+function renderAudioPlayer(box,ref){
+  injectPlayerCSS();
+  var entry=audioFor(ref);
+  var a=entry.audio;
+  var wrap=el("div","tgp");wrap.dataset.file=ref.fileId||"";
+  var btn=el("button","tgp-btn");btn.type="button";
+  var mid=el("div","tgp-mid");
+  var track=el("div","tgp-track");var fill=el("i","tgp-fill");track.appendChild(fill);
+  var time=el("div","tgp-time","0:00 / 0:00");
+  mid.append(track,time);wrap.append(btn,mid);box.appendChild(wrap);
+  function icon(){
+    btn.innerHTML=a.paused
+      ? '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+    btn.setAttribute("aria-label",a.paused?L("تشغيل","Play"):L("إيقاف","Pause"));
+  }
+  function paint(){
+    var d=isFinite(a.duration)?a.duration:0;
+    var p=d?a.currentTime/d:0;
+    fill.style.width=Math.max(0,Math.min(100,p*100))+"%";
+    time.textContent=fmtSec(a.currentTime)+" / "+fmtSec(d);
+    icon();
+  }
+  if(!entry.ready&&!entry.error){
+    time.textContent=L("بيتحمل…","Loading…");
+  }
+  wrap.addEventListener("tgp-ready",paint);
+  wrap.addEventListener("tgp-error",function(){time.textContent=L("التسجيل مش راضي يحمل","Recording failed to load");});
+  a.addEventListener("timeupdate",paint);
+  a.addEventListener("durationchange",paint);
+  a.addEventListener("play",paint);
+  a.addEventListener("pause",paint);
+  a.addEventListener("ended",function(){a.currentTime=0;paint();});
+  btn.addEventListener("click",function(ev){
+    ev.preventDefault();ev.stopPropagation();
+    if(entry.error)return;
+    if(a.paused){a.play().catch(function(e){console.error(e);});}else{a.pause();}
+  });
+  track.addEventListener("click",function(ev){
+    if(!isFinite(a.duration)||!a.duration)return;
+    var r=track.getBoundingClientRect();
+    var x=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width));
+    a.currentTime=x*a.duration;paint();
+  });
+  paint();
+  return wrap;
 }
 
 /* ---------- hooks into the page ---------- */
