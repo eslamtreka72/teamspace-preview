@@ -13,7 +13,7 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v28";
+var BUILD="v29";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -306,7 +306,15 @@ function bannerText(){
     return L("الحساب ده مش عضو في التيم — مش مسموح له يقرا أو يكتب","This account is not a team member — it cannot read or write");
   return L("مش قادرين نوصل لفايربيز — الرسايل مش هتتبعت","Cannot reach Firebase — messages will not be sent");
 }
+function paintBadges(){
+  var live=!!(fbauth&&fbauth.currentUser&&connState==="online");
+  ["demo","demoSide"].forEach(function(id){
+    var el2=document.getElementById(id);
+    if(el2)el2.hidden=live;
+  });
+}
 function paintBanner(){
+  paintBadges();
   var note=document.querySelector(".local-note");
   if(!note)return;
   if(isRecording())return;
@@ -410,9 +418,40 @@ function fmtClock(v){
   var t=tsOf(v);if(!t)return "";
   try{return new Date(t).toLocaleTimeString(lang==="ar"?"ar-EG":"en-GB",{hour:"2-digit",minute:"2-digit"});}catch(e){return "";}
 }
-function renderCloudFeed(feed){
-  feed.innerHTML="";
+function feedSignature(){
   var list=cloudMsgs[current.id]||[];
+  return list.map(function(m){return (m.id||"")+"|"+(m.text||"").length+"|"+((m.attachment&&m.attachment.fileId)||"");}).join(",");
+}
+function capturePlayback(feed){
+  var out=null;
+  var audios=feed.querySelectorAll("audio");
+  for(var i=0;i<audios.length;i++){
+    var a=audios[i];
+    if(a.dataset.file&&(!a.paused||a.currentTime>0)){out={file:a.dataset.file,time:a.currentTime,paused:a.paused};break;}
+  }
+  return out;
+}
+function restorePlayback(feed,state){
+  if(!state)return;
+  var audios=feed.querySelectorAll("audio");
+  for(var i=0;i<audios.length;i++){
+    var a=audios[i];
+    if(a.dataset.file===state.file){
+      try{ a.currentTime=state.time||0; if(!state.paused)a.play().catch(function(){}); }catch(e){}
+      return;
+    }
+  }
+}
+function renderCloudFeed(feed){
+  var sig=feedSignature();
+  var list0=cloudMsgs[current.id]||[];
+  if(list0.length&&feed.dataset.sig===sig&&feed.querySelector(".msg")){
+    diag("feed-skip-identical");
+    return; // nothing changed: leave the DOM (and any playing clip) alone
+  }
+  var playing=capturePlayback(feed);
+  feed.dataset.sig=sig;
+  feed.innerHTML="";
   if(!list.length){
     var empty=el("div","cloud-empty");
     empty.textContent=L("مفيش رسايل لسه في المشروع ده — ابدأ انت.","No messages here yet — start the conversation.");
@@ -433,6 +472,7 @@ function renderCloudFeed(feed){
     if(m.attachment)renderAttachment(b,m.attachment);
     holder.appendChild(b);wrap.append(av,holder);feed.appendChild(wrap);
   });
+  restorePlayback(feed,playing);
   feed.scrollTop=feed.scrollHeight;
   requestAnimationFrame(function(){feed.scrollTop=feed.scrollHeight;});
 }
@@ -571,9 +611,15 @@ function renderAttachment(bubble,ref){
     img.addEventListener("load",function(){var f=document.getElementById("feed");if(f)f.scrollTop=f.scrollHeight;});
     fetchAttachmentBlob(ref).then(function(u){img.src=u;}).catch(function(e){box.appendChild(el("div","attach-fail",L("الصورة مش راضية تحمل","Image failed to load")));console.error(e);});
   }else if((ref.type||"").indexOf("audio/")===0){
+    var load=el("div","attach-fail",L("بيتحمل التسجيل…","Loading the recording…"));
+    box.appendChild(load);
     var au=el("audio","attach-audio");au.controls=true;au.preload="metadata";
-    au.style.maxWidth="100%";au.style.width="240px";box.appendChild(au);
-    fetchAttachmentBlob(ref).then(function(u){au.src=u;}).catch(function(e){
+    au.dataset.file=ref.fileId||"";
+    au.style.maxWidth="100%";au.style.width="240px";au.hidden=true;box.appendChild(au);
+    fetchAttachmentBlob(ref).then(function(u){
+      au.src=u;au.hidden=false;if(load.parentNode)load.parentNode.removeChild(load);
+    }).catch(function(e){
+      if(load.parentNode)load.parentNode.removeChild(load);
       box.appendChild(el("div","attach-fail",L("التسجيل مش راضي يحمل","Recording failed to load")));console.error(e);
     });
   }else{
