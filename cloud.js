@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v38";
-var BUILD_ID="b38-2253";
+var BUILD="v39";
+var BUILD_ID="b39-2257";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -839,13 +839,31 @@ function hooks(){
       (pendingCloudMsgs[pid]=pendingCloudMsgs[pid]||[]).push(tempMsg);
       clearPendingClip();
       var f=$("feed");if(f){f.dataset.sig="";renderCloudFeed(f);}
-      try{
+      var guardFired=false,guardTimer=null;
+      var writeChain=(async function(){
         var vref=await uploadAttachment({blob:clip.blob,name:"voice-"+Date.now().toString(36)+".webm",size:clip.blob.size,type:clip.mimeType||"audio/webm",isImage:false});
-        await db.collection(TEAM+"/projects/"+current.id+"/messages").add({text:"",authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:vref});
-        diag("voice-upload-done");
-        pendingCloudMsgs[pid]=(pendingCloudMsgs[pid]||[]).filter(function(m){return m.id!==tempId;});var f2=$("feed");if(f2){f2.dataset.sig="";renderCloudFeed(f2);}
-        clearPendingClip();
+        await db.collection(TEAM+"/projects/"+pid+"/messages").add({text:"",authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:vref});
+        return true;
+      })();
+      guardTimer=setTimeout(function(){
+        guardFired=true;
+        pendingCloudMsgs[pid]=(pendingCloudMsgs[pid]||[]).filter(function(m){return m.id!==tempId;});
+        var fg=$("feed");if(fg){fg.dataset.sig="";renderCloudFeed(fg);}
+        clip.sending=false;
+        if(!pendingClip)setPendingClip(clip);
+        loud(L("الاتصال مقطوع — التسجيل رجع للكومبوزر، ابعته تاني لما النت يرجع","The connection dropped — the clip is back in the composer, send it again when the network returns"));
+      },10000);
+      try{
+        await writeChain;
+        clearTimeout(guardTimer);
+        if(!guardFired){
+          diag("voice-upload-done");
+          pendingCloudMsgs[pid]=(pendingCloudMsgs[pid]||[]).filter(function(m){return m.id!==tempId;});var f2=$("feed");if(f2){f2.dataset.sig="";renderCloudFeed(f2);}
+          clearPendingClip();
+        }
       }catch(err){
+        clearTimeout(guardTimer);
+        if(guardFired)return;
         clip.sending=false;
         if(timeEl)timeEl.textContent=original;
         if(sendBtn)sendBtn.disabled=false;
