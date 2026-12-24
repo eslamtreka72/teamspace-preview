@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v42 -->
+<!-- build v43 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -609,7 +609,7 @@ const PROJECTS=[
    {who:'me',name:{ar:'إسلام عز',en:'Eslam Ezz'},av:'إ',text:{ar:'شورت النهاردة اترفع؟',en:"Is today's short up?"}},
    {who:'agent',name:{ar:'Instinct',en:'Instinct'},av:'I',text:{ar:'مرفوع خاص — مستني موافقتك قبل ما يبقى عام.',en:'Uploaded private — waiting for your OK before it goes public.'},status:{ar:'لسه ما اتشافتش',en:'Not seen yet'}}
   ]},
- {id:'quran', tag:'decisions',
+ {id:'quran', tag:'work',
   ar:'صفحة القرآن', en:'Quran page',
   arD:'٦ كليبات كل يوم، وجدولة بمواعيدك.', enD:'Six clips a day, scheduled at your times.',
   steps:[{ar:'الكليبات',en:'Clips',done:true},{ar:'الجدولة',en:'Scheduling',done:false}],
@@ -1500,7 +1500,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=42"></script>
+<script src="./cloud.js?v=43"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
