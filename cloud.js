@@ -656,8 +656,14 @@ function maybePromptAuth(){
   if(dismissed)return;
   openAuth("signin");
 }
+function capInputs(){
+  var mi=document.getElementById("messageInput");
+  if(mi&&!mi.getAttribute("maxlength"))mi.setAttribute("maxlength","4000");
+  var gi=document.getElementById("goalInput");
+  if(gi&&!gi.getAttribute("maxlength"))gi.setAttribute("maxlength","500");
+}
 async function boot(){
-  buildAuthUI();accountChip();addAttachButton();hooks();
+  buildAuthUI();accountChip();addAttachButton();hooks();capInputs();
   try{
     if(!window.firebase){
       await loadScript(SDK+"firebase-app-compat.js");
