@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v43 -->
+<!-- build v44 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -463,6 +463,16 @@ html{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
   .composer .box{background:rgba(12,32,36,.82)}
   .side{background:rgba(10,26,30,.74)}
   .card,.item,.mic,.send,.lang{transition:transform .18s var(--smooth),opacity .18s var(--smooth)}
+}
+/* single-screen paint: no stale view, no compositing ghosts on mobile */
+.view:not(.on){display:none!important}
+html,body{overscroll-behavior:none}
+#feed,#cards{overscroll-behavior:contain}
+@media(max-width:760px){
+  #glow,.blob{display:none!important}
+  .menu-scrim{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .card{transition:none}
+  .card:hover,.card:active{transform:none}
 }
 </style>
 </head>
@@ -1190,33 +1200,48 @@ function createEntry(){
   }
   closeCreate();section=kind==='idea'?'ideas':'work';view='list';current=null;currentDec=null;
   document.querySelectorAll('#nav .item').forEach(x=>x.classList.toggle('active',x.dataset.filter===section));
-  showView('list');renderSection();
   openProject(id);
 }
 
 /* ---------- project ---------- */
 function showView(name){
-  ['viewHome','viewProj','viewDec'].forEach(id=>document.getElementById(id).classList.remove('on'));
-  document.getElementById(idFor(name)).classList.add('on');
-  document.getElementById('back').classList.toggle('on', name!=='list');
+  var active=idFor(name);
+  ["viewHome","viewProj","viewDec"].forEach(id=>{
+    var el=document.getElementById(id), on=id===active;
+    el.classList.toggle("on",on);
+    el.hidden=!on;
+    el.setAttribute("aria-hidden",on?"false":"true");
+  });
+  document.getElementById("back").classList.toggle("on", name!=="list");
 }
 function idFor(name){ return name==='proj'?'viewProj':name==='dec'?'viewDec':'viewHome'; }
 
 function openProject(id){
-  current=PROJECTS.find(p=>p.id===id); if(!current) return;
-  if(typeof savePlace==='function')setTimeout(savePlace,0);
-  view='proj';document.getElementById('listAdd').hidden=true;showView('proj');
+  var p=PROJECTS.find(x=>x.id===id); if(!p) return;
+  cancelAnimationFrame(_navRaf);
+  current=p; currentDec=null; view="proj";
+  document.getElementById("listAdd").hidden=true;
   setGoalsOpen(false);
   renderProject();
-  requestAnimationFrame(()=>{const feed=document.getElementById('feed');if(feed) feed.scrollTop=feed.scrollHeight;});
+  showView("proj");
+  var feed=document.getElementById("feed");
+  if(feed) feed.scrollTop=feed.scrollHeight;
+  if(typeof savePlace==="function")savePlace();
 }
 function openDecList(projectId){
-  currentDec=PROJECTS.find(p=>p.id===projectId); if(!currentDec) return;
-  view='dec';document.getElementById('listAdd').hidden=true;showView('dec');
+  var p=PROJECTS.find(x=>x.id===projectId); if(!p) return;
+  cancelAnimationFrame(_navRaf);
+  currentDec=p; view="dec";
+  document.getElementById("listAdd").hidden=true;
   renderDecision();
+  showView("dec");
 }
 function goBack(){
-  view='list'; current=null; currentDec=null; showView('list'); renderSection();
+  cancelAnimationFrame(_navRaf);
+  view="list"; current=null; currentDec=null;
+  renderSection();
+  showView("list");
+  if(typeof savePlace==="function")savePlace();
 }
 function renderSection(){
   if(!window.__placeDone){
@@ -1376,7 +1401,6 @@ function renderProject(){
     wrap.append(av,holder);feed.appendChild(wrap);
   });
   feed.scrollTop=feed.scrollHeight;
-  requestAnimationFrame(()=>{feed.scrollTop=feed.scrollHeight;});
   renderPending();
   paintProgress();
 }
@@ -1455,17 +1479,17 @@ function restorePlace(){
   renderSection();
 }
 function goToSection(filter){
-  var target=filter==='all'?'home':filter;
-  if(view==='list'&&section===target&&!current&&!currentDec)return;
-  document.querySelectorAll('#nav .item').forEach(x=>x.classList.toggle('active',x.dataset.filter===filter));
+  var target=filter==="all"?"home":filter;
+  if(view==="list"&&section===target&&!current&&!currentDec)return;
+  cancelAnimationFrame(_navRaf);
+  document.querySelectorAll("#nav .item").forEach(x=>x.classList.toggle("active",x.dataset.filter===filter));
   if(recording)stopRecording();
   section=target;
   hideCardMenu();hideToast();
-  view='list'; current=null; currentDec=null;
-  showView('list');
+  view="list"; current=null; currentDec=null;
+  renderSection();
+  showView("list");
   savePlace();
-  cancelAnimationFrame(_navRaf);
-  _navRaf=requestAnimationFrame(()=>renderSection());
 }
 document.querySelectorAll('#nav .item').forEach(it=>it.addEventListener('click',()=>goToSection(it.dataset.filter)));
 
@@ -1500,7 +1524,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=43"></script>
+<script src="./cloud.js?v=44"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
