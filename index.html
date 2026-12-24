@@ -6,14 +6,14 @@
 <title>Creativity Team | Preview</title>
 <meta name="application-name" content="Creativity Team">
 <meta name="apple-mobile-web-app-title" content="Creativity Team">
-<meta name="theme-color" content="#10131f">
+<meta name="theme-color" content="#061117">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v39 -->
+<!-- build v40 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -441,6 +441,26 @@ input,textarea,select,[contenteditable="true"],.rename-input{-webkit-user-select
   .blob{animation:none;filter:blur(40px)}
   .side{-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}
 }
+/* v40: bottom safe area, mobile smoothness, dark thin scrollbar */
+html,body{background-attachment:fixed;background-color:#061117}
+html{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.3)}
+.app{height:100dvh;padding-bottom:0}
+.composer{padding-bottom:max(12px, env(safe-area-inset-bottom,0px));background:transparent}
+.panel-body{overflow:hidden;max-height:0;opacity:0;transition:max-height .2s var(--smooth),opacity .2s var(--smooth)}
+.project.open .panel-body{opacity:1}
+.card.static{cursor:default}
+@media(max-width:760px){
+  .blob{animation:none}
+  .card,.composer .box,.side,.context-menu,.toast,.sheet{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .card{background:rgba(12,32,36,.72)}
+  .composer .box{background:rgba(12,32,36,.82)}
+  .side{background:rgba(10,26,30,.74)}
+  .card,.item,.mic,.send,.lang{transition:transform .18s var(--smooth),opacity .18s var(--smooth)}
+}
 </style>
 </head>
 <body data-me="إسلام عز">
@@ -633,6 +653,7 @@ function updateCounts(){
   const live=activeProjects();
   document.getElementById('n-all').textContent=live.filter(p=>p.tag!=='ideas').length;
   document.getElementById('n-work').textContent=live.filter(p=>p.tag==='work').length;
+  // (v40) each badge is the length of the list that tab actually renders
   document.getElementById('n-dec').textContent=DECISIONS.filter(d=>live.some(p=>p.id===d.project)).length;
   document.getElementById('n-ideas').textContent=live.filter(p=>p.tag==='ideas').length;
   document.getElementById('n-trash').textContent=customState.trash.length+(Array.isArray(customState.goalBin)?customState.goalBin.length:0);
@@ -1125,9 +1146,13 @@ function renderList(){
   list.forEach(p=>{
     const pct=projPct(p),done=projDone(p),open=allTasks(p).length-done;const el=document.createElement('div');el.className='card'+(opensChat?'':' static');
     el.appendChild(nameEditor(p,'cname'));
-    const desc=document.createElement('div');desc.className='cdesc';desc.setAttribute('dir','auto');desc.textContent=pick({ar:p.arD||'',en:p.enD||''});
     const bar=document.createElement('div');bar.className='cbar';const fill=document.createElement('i');fill.style.width=pct+'%';bar.appendChild(fill);
-    const foot=document.createElement('div');foot.className='cfoot';const pctEl=document.createElement('span');pctEl.className='cpct';pctEl.textContent=pct+'%';const taskEl=document.createElement('span');taskEl.textContent=open?T('openTasks')(open):T('allDone');const stack=document.createElement('span');stack.className='cavs';stack.append(createAvatar('eslam','cav me','span'),createAvatar('instinct','cav ag','span'),createAvatar('muse','cav','span'));foot.append(pctEl,taskEl,stack);el.append(desc,bar,foot);attachCardMenu(el,p,opensChat?()=>openProject(p.id):null);box.appendChild(el);
+    if(!opensChat){
+      // home is a summary: the percentage only, and nothing to open
+      const foot=document.createElement('div');foot.className='cfoot';const pctEl=document.createElement('span');pctEl.className='cpct';pctEl.textContent=pct+'%';foot.append(pctEl);el.append(bar,foot);box.appendChild(el);return;
+    }
+    const desc=document.createElement('div');desc.className='cdesc';desc.setAttribute('dir','auto');desc.textContent=pick({ar:p.arD||'',en:p.enD||''});
+    const foot=document.createElement('div');foot.className='cfoot';const pctEl=document.createElement('span');pctEl.className='cpct';pctEl.textContent=pct+'%';const taskEl=document.createElement('span');taskEl.textContent=open?T('openTasks')(open):T('allDone');const stack=document.createElement('span');stack.className='cavs';stack.append(createAvatar('eslam','cav me','span'),createAvatar('instinct','cav ag','span'),createAvatar('muse','cav','span'));foot.append(pctEl,taskEl,stack);el.append(desc,bar,foot);attachCardMenu(el,p,()=>openProject(p.id));box.appendChild(el);
   });
   updateCounts();updateListAction();
 }
@@ -1172,6 +1197,7 @@ function idFor(name){ return name==='proj'?'viewProj':name==='dec'?'viewDec':'vi
 
 function openProject(id){
   current=PROJECTS.find(p=>p.id===id); if(!current) return;
+  if(typeof savePlace==='function')setTimeout(savePlace,0);
   view='proj';document.getElementById('listAdd').hidden=true;showView('proj');
   setGoalsOpen(false);
   renderProject();
@@ -1186,6 +1212,9 @@ function goBack(){
   view='list'; current=null; currentDec=null; showView('list'); renderSection();
 }
 function renderSection(){
+  if(!window.__placeDone){
+    if(PROJECTS.length){window.__placeDone=1;setTimeout(()=>{if(view==='list'&&!current)restorePlace();},0);}
+  }
   const meta=SECTION_META[section];
   document.getElementById('htitle').textContent=pick(meta.title);
   document.getElementById('hsub').textContent=pick(meta.sub);
@@ -1240,6 +1269,16 @@ function setGoalsOpen(open){
   if(!panel||!toggle)return;
   panel.classList.toggle('open',goalsOpen);
   toggle.setAttribute('aria-expanded',goalsOpen?'true':'false');
+  const body=panel.querySelector('.panel-body');
+  if(body){
+    if(goalsOpen){
+      body.style.maxHeight=body.scrollHeight+'px';
+      setTimeout(()=>{if(goalsOpen)body.style.maxHeight='none';},220);
+    }else{
+      body.style.maxHeight=body.scrollHeight+'px';
+      requestAnimationFrame(()=>{body.style.maxHeight='0px';});
+    }
+  }
 }
 function addGoal(){
   const p=current,input=document.getElementById('goalInput');if(!p||!input)return;
@@ -1390,6 +1429,24 @@ document.addEventListener('pointerdown',event=>{if(!event.target.closest('#cardM
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){hideCardMenu();if(editingId)finishInlineRename(editingId,false);}});
 document.getElementById('createText').addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();createEntry();}});
 var _navRaf=0;
+var PLACE_KEY='teamspace.place.v1';
+function savePlace(){
+  try{localStorage.setItem(PLACE_KEY,JSON.stringify({section:section,project:(view==='proj'&&current)?current.id:''}));}catch(e){}
+}
+function restorePlace(){
+  var saved=null;
+  try{saved=JSON.parse(localStorage.getItem(PLACE_KEY)||'null');}catch(e){}
+  if(!saved){renderSection();return;}
+  if(saved.section&&saved.section!=='home'){
+    section=saved.section;
+    document.querySelectorAll('#nav .item').forEach(x=>x.classList.toggle('active',x.dataset.filter===(section==='home'?'all':section)));
+  }
+  if(saved.project){
+    var p=PROJECTS.find(x=>x.id===saved.project);
+    if(p){openProject(p.id);return;}
+  }
+  renderSection();
+}
 function goToSection(filter){
   var target=filter==='all'?'home':filter;
   if(view==='list'&&section===target&&!current&&!currentDec)return;
@@ -1399,6 +1456,7 @@ function goToSection(filter){
   hideCardMenu();hideToast();
   view='list'; current=null; currentDec=null;
   showView('list');
+  savePlace();
   cancelAnimationFrame(_navRaf);
   _navRaf=requestAnimationFrame(()=>renderSection());
 }
@@ -1435,7 +1493,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=39"></script>
+<script src="./cloud.js?v=40"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
