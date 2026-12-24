@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v45";
-var BUILD_ID="b45-1209";
+var BUILD="v46";
+var BUILD_ID="b46-1215";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -444,6 +444,20 @@ function feedSignature(){
 function capturePlayback(){ return null; }
 function restorePlayback(){ /* playback lives in audioPool and survives re-renders */ }
 function feedList(){return (cloudMsgs[current.id]||[]).concat(pendingCloudMsgs[current.id]||[]);}
+/* which team member wrote this message: by UID first, then by the name on the message */
+var MEMBER_BY_UID={
+  "RnD6wLIPLQcg3VyNbPZRBTUPGyO2":"eslam",
+  "ebqT2A0BHxbR77DSYHAGOqw7klZ2":"instinct"
+};
+function memberForUid(uid,name){
+  var id=MEMBER_BY_UID[uid];
+  if(id&&MEMBERS[id])return id;
+  var n=String(name||"").toLowerCase();
+  if(n.indexOf("muse")>=0)return "muse";
+  if(n.indexOf("instinct")>=0)return "instinct";
+  if(n.indexOf("eslam")>=0)return "eslam";
+  return "";
+}
 function renderCloudFeed(feed){
   var sig=feedSignature();
   var list0=cloudMsgs[current.id]||[];
@@ -464,11 +478,12 @@ function renderCloudFeed(feed){
   list.forEach(function(m){
     var mine=user&&m.authorUid===user.uid;
     var wrap=el("div","msg "+(mine?"me":"agent"));
-    var av=el("div","av",(m.authorName||"?").slice(0,1).toUpperCase());
-    av.title=m.authorName||"";
+    var memberId=memberForUid(m.authorUid,m.authorName);
+    var av=memberId?createAvatar(memberId,"av"):el("div","av",(m.authorName||"?").slice(0,1).toUpperCase());
+    if(!memberId)av.title=m.authorName||"";
     var holder=el("div");
     var b=el("div","bubble");
-    var nm=el("div","name",(m.authorName||"—")+" · "+fmtClock(m.createdAt));
+    var nm=el("div","name",(memberId?pick(MEMBERS[memberId].name):(m.authorName||"—"))+" · "+fmtClock(m.createdAt));
     if(m.pending)nm.textContent+=" · "+L("بيتبعت…","Sending…");
     nm.setAttribute("dir","auto");
     b.appendChild(nm);
