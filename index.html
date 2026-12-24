@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>تيم | معاينة</title>
+<title>Creativity Team | Preview</title>
+<meta name="application-name" content="Creativity Team">
+<meta name="apple-mobile-web-app-title" content="Creativity Team">
 <!-- build v8 -->
 <style>
 :root{
@@ -82,6 +84,7 @@ h1{margin:0;font-size:30px;font-weight:650;letter-spacing:-.02em;white-space:now
   box-shadow:0 10px 26px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:9px;
   transition:transform .25s var(--smooth),border-color .25s var(--smooth)}
 .card:hover{transform:translateY(-2px);border-color:rgba(70,227,168,.4)}
+.card:focus-visible{outline:2px solid rgba(123,243,198,.8);outline-offset:3px}
 .card:active{transform:scale(.985)}
 .cname{font-size:14px;font-weight:650;line-height:1.35}
 .cdesc{font-size:11.5px;opacity:.6;line-height:1.55;min-height:34px}
@@ -150,6 +153,20 @@ bdi{unicode-bidi:isolate}
 .send{background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a;font-weight:650}
 .send:active,.mic:active{transform:scale(.95)}
 
+
+.list-add{height:34px;border-radius:17px;padding:0 12px;display:flex;align-items:center;gap:6px;background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a;border:0;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.list-add[hidden]{display:none}.list-add span:first-child{font-size:19px;line-height:1}
+.empty-state{grid-column:1/-1;min-height:190px;display:grid;place-items:center;align-content:center;gap:12px;text-align:center;opacity:.82}
+.empty-plus{width:64px;height:64px;border-radius:22px;border:1px solid rgba(70,227,168,.55);background:rgba(70,227,168,.16);color:var(--accent);font-size:38px;line-height:1;cursor:pointer}
+.idea-card{position:relative;min-height:92px}.idea-title{font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}
+.idea-done{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;opacity:.8;cursor:pointer}
+.idea-done input{width:18px;height:18px;accent-color:#35d698;cursor:pointer}
+.create-modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.64);display:grid;place-items:center;padding:18px}
+.create-modal[hidden]{display:none}.create-dialog{width:min(440px,100%);border-radius:22px;padding:20px;background:#10242b;border:1px solid var(--stroke);box-shadow:var(--shadow)}
+.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.dialog-head h2{font-size:18px;margin:0 0 14px}.icon-close{border:0;background:transparent;color:var(--text);font-size:24px;cursor:pointer}
+.create-dialog label{display:block;margin:2px 0 7px;opacity:.8}.create-dialog textarea{width:100%;resize:vertical;min-height:86px;border-radius:14px;border:1px solid var(--stroke);background:rgba(255,255,255,.06);color:var(--text);padding:12px;font:inherit;outline:none}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.recording-indicator{color:#ff7272;font-size:12px;font-variant-numeric:tabular-nums}.stop-recording{height:30px;border-radius:15px;padding:0 12px;background:#8e2f3a;color:white;border:0;font:inherit;cursor:pointer}.recording-status{position:fixed;z-index:21;inset:auto 16px 14px auto;margin:0;padding:8px 12px;border-radius:12px;background:#10242b;border:1px solid var(--stroke);font-size:12px}.recording-status:empty{display:none}
+.voice{display:flex;align-items:center;gap:10px}.voice .play{border:0;cursor:pointer;flex:0 0 32px}.voice audio{display:none}
 @media (max-width:760px){
   .app{flex-direction:column;padding:10px;gap:10px}
   .side{width:auto;flex:0 0 auto;border-radius:22px;padding:10px 12px}
@@ -163,6 +180,7 @@ bdi{unicode-bidi:isolate}
   h1{font-size:19px;white-space:normal;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .sub{font-size:11px;display:none}
   .hright .chip{display:none}
+  .list-add{height:30px;padding:0 9px;font-size:11px}
   .demo{font-size:9.5px;padding:0 8px;height:22px}
   .lang{height:32px;min-width:44px}
   .cards{grid-template-columns:1fr;gap:10px}
@@ -210,7 +228,7 @@ bdi{unicode-bidi:isolate}
 <div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="logo">ت</div><div><b data-i18n="brand">تيم</b><span data-i18n="tag">شغل + أفكار + قرارات</span></div></div>
+    <div class="brand" aria-label="Creativity Team"><div class="logo" aria-hidden="true">CT</div><div><b data-i18n="brand">كرييتيفيتي تيم</b><span data-i18n="tag">شغل + أفكار + قرارات</span></div></div>
     <nav class="nav" id="nav">
       <div class="item active" data-filter="all"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="t" data-i18n="navAll">عام</span><span class="count" id="n-all">0</span></div>
       <div class="item" data-filter="work"><svg viewBox="0 0 24 24"><path d="M3 7h18v12H3zM8 7V5h8v2"/></svg><span class="t" data-i18n="navWork">شغل</span><span class="count" id="n-work">0</span></div>
@@ -230,6 +248,7 @@ bdi{unicode-bidi:isolate}
         </div>
       </div>
       <div class="hright">
+        <button class="list-add" id="listAdd" type="button" hidden><span aria-hidden="true">+</span><span id="listAddLabel">مشروع جديد</span></button>
         <div class="demo" id="demo">معاينة · بيانات تجريبية</div>
         <div class="lang" id="lang" role="button" tabindex="0" aria-label="عربي / English">EN</div>
         <div class="chip"><i></i> Instinct</div>
@@ -264,26 +283,37 @@ bdi{unicode-bidi:isolate}
       <div class="composer">
         <div class="box">
           <input id="messageInput" class="ph" type="text" placeholder="اكتب رسالة…" aria-label="اكتب رسالة…" autocomplete="off" enterkeyhint="send">
-          <div class="mic" data-i18n="voice" aria-disabled="true">🎙 فويس</div>
+          <button class="mic" id="startRecording" type="button" data-i18n="voice">🎙 فويس</button>
+          <span class="recording-indicator" id="recordingIndicator" hidden></span>
+          <button class="stop-recording" id="stopRecording" type="button" hidden>■ إيقاف</button>
           <button class="send" id="sendMessage" type="button" data-i18n="send">إرسال</button>
         </div>
       </div>
     </section>
   </main>
 </div>
+<div class="create-modal" id="createModal" hidden>
+  <div class="create-dialog" role="dialog" aria-modal="true" aria-labelledby="createTitle">
+    <div class="dialog-head"><h2 id="createTitle"></h2><button id="closeCreate" class="icon-close" type="button" aria-label="Close">×</button></div>
+    <label id="createLabel" for="createText"></label>
+    <textarea id="createText" maxlength="180" rows="3"></textarea>
+    <div class="dialog-actions"><button id="cancelCreate" class="dbtn" type="button"></button><button id="saveCreate" class="dbtn primary" type="button"></button></div>
+  </div>
+</div>
+<p class="recording-status" id="recordingStatus" role="status" aria-live="polite"></p>
 
 <script>
 /* ---------- data ---------- */
 // Set photo to a data URI or a relative image filename beside index.html.
 const MEMBERS={
   eslam:{name:{ar:'إسلام',en:'Eslam'},initial:'إ',photo:'avatar-eslam.jpg'},
-  instinct:{name:{ar:'Instinct',en:'Instinct'},initial:'I',photo:''},
-  muse:{name:{ar:'Muse',en:'Muse'},initial:'M',photo:''}
+  instinct:{name:{ar:'Instinct',en:'Instinct'},initial:'I',photo:'instinct-logo.png'},
+  muse:{name:{ar:'Muse',en:'Muse'},initial:'M',photo:'muse-logo.png'}
 };
 
 const PROJECTS=[
  {id:'masaahtna', tag:'work',
-  ar:'تيم', en:'Team',
+  ar:'كرييتيفيتي تيم', en:'Creativity Team',
   arD:'موقع شغل خاص بينا، أسرع من سلاك، وكل مشروع فيه شات لوحده.', enD:'A private work space, faster than Slack, each project with its own chat.',
   steps:[{ar:'تصميم الواجهة',en:'UI design',done:true},{ar:'قياسات Transfer Market',en:'Transfer Market metrics',done:true},{ar:'الشات اللحظي',en:'Realtime chat',done:false},{ar:'الفويس + النص',en:'Voice + transcript',done:false},{ar:'صلاحيات الدخول',en:'Access rules',done:false}],
   tasks:[{id:'m1',ar:'تحديد أسماء القنوات',en:'Confirm channel names'},
@@ -305,7 +335,7 @@ const PROJECTS=[
    {who:'me',name:{ar:'إسلام',en:'Eslam'},av:'إ',text:{ar:'الفواتير النهاردة اترفعت؟',en:"Today's invoices — uploaded?"}},
    {who:'agent',name:{ar:'Instinct',en:'Instinct'},av:'I',text:{ar:'١٧ فاتورة اترفعت، وفاضل ٣ مستنيين التأكيد.',en:'17 uploaded, 3 waiting on confirmation.'},status:{ar:'شافها إسلام ✓✓',en:'Seen by Eslam'}}
   ]},
- {id:'ez', tag:'ideas',
+ {id:'ez', tag:'work',
   ar:'EZ PLAYES', en:'EZ PLAYES',
   arD:'قناة الألعاب — شورتس ومودات، والهدف مونيتايز.', enD:'The gaming channel — shorts and mods, aiming at monetisation.',
   steps:[{ar:'شورت يومي',en:'Daily short',done:true},{ar:'بانر وثامبنيل',en:'Banner + thumbnails',done:false},{ar:'مونيتايز',en:'Monetisation',done:false}],
@@ -324,6 +354,17 @@ const PROJECTS=[
    {who:'agent',name:{ar:'Instinct',en:'Instinct'},av:'I',text:{ar:'كليبات بكرة جاهزة (٦) — محتاج موافقتك على التتر.',en:"Tomorrow's six clips are ready — need your OK on the captions."},status:{ar:'لسه ما اتشافتش',en:'Not seen yet'}}
   ]}
 ];
+
+// Dynamic projects and ideas are kept separate from the built-in project fixtures.
+const CUSTOM_KEY='teamspace.custom.v1';
+let customState={projects:[],ideas:[]};
+try{
+  const raw=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'{}');
+  if(raw&&typeof raw==='object') customState={projects:Array.isArray(raw.projects)?raw.projects:[],ideas:Array.isArray(raw.ideas)?raw.ideas:[]};
+}catch(e){customState={projects:[],ideas:[]};}
+PROJECTS.push(...customState.projects,...customState.ideas);
+function saveCustom(){try{localStorage.setItem(CUSTOM_KEY,JSON.stringify(customState));return true;}catch(e){return false;}}
+function makeId(prefix){return prefix+'-'+(crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));}
 
 const DECISIONS=[
  {id:'d1', project:'masaahtna', date:{ar:'٢٤ ديسمبر',en:'24 Dec'},
@@ -350,14 +391,22 @@ const DECISIONS=[
 
 /* ---------- language ---------- */
 const dict={
- en:{brand:'Team',tag:'work + ideas + decisions',navAll:'General',navWork:'Work',navDec:'Decisions',navIdeas:'Ideas',
+ en:{brand:'Creativity Team',tag:'work + ideas + decisions',navAll:'General',navWork:'Projects',navDec:'Decisions',navIdeas:'Ideas',
      live:'Connected — replies in seconds',ph:'Write a message…',voice:'🎙 Voice',send:'Send',localNotice:'Local preview: messages do not reach the team',
      homeSub:'Your projects — tap one to open its chat',back:'Back',prog:'Project progress',demo:'Preview · sample data',
-     openTasks:n=>n+' open tasks',allDone:'all done',lastMsg:'last message'},
- ar:{brand:'تيم',tag:'شغل + أفكار + قرارات',navAll:'عام',navWork:'شغل',navDec:'قرارات',navIdeas:'أفكار',
+     openTasks:n=>n+' open tasks',allDone:'all done',lastMsg:'last message',newProject:'New project',newIdea:'New idea',emptyIdeas:'No ideas yet. Add one to start its chat.',
+     createProject:'Create a project',createIdea:'Create an idea',ideaLabel:'Idea',projectLabel:'Project name',save:'Save',cancel:'Cancel',done:'Done',createError:'Could not save. Please try again.',
+     recording:'Recording',stop:'Stop',micDenied:'Microphone access was denied. Allow microphone access in your browser settings, then try again.',
+     micUnsupported:'Voice recording is not available in this browser.',micError:'Could not start recording. Check microphone permission and try again.',
+     saveAudioError:'Could not save this voice message on this device. Please try again.',play:'Play voice message',pause:'Pause voice message'},
+ ar:{brand:'كرييتيفيتي تيم',tag:'شغل + أفكار + قرارات',navAll:'عام',navWork:'المشاريع',navDec:'قرارات',navIdeas:'أفكار',
      live:'الاتصال شغال — الرد في ثواني',ph:'اكتب رسالة…',voice:'🎙 فويس',send:'إرسال',localNotice:'معاينة محلية: الرسايل مش هتوصل للتيم',
      homeSub:'مشاريعك — دوس على أي مشروع يفتحلك الشات بتاعه',back:'رجوع',prog:'تقدّم المشروع',demo:'معاينة · بيانات تجريبية',
-     openTasks:n=>n+' مهام مفتوحة',allDone:'خلصت كلها',lastMsg:'آخر رسالة'}
+     openTasks:n=>n+' مهام مفتوحة',allDone:'خلصت كلها',lastMsg:'آخر رسالة',newProject:'مشروع جديد',newIdea:'فكرة جديدة',emptyIdeas:'مفيش أفكار لسه. ضيف فكرة عشان تبدأ شاتها.',
+     createProject:'إنشاء مشروع',createIdea:'إنشاء فكرة',ideaLabel:'الفكرة',projectLabel:'اسم المشروع',save:'حفظ',cancel:'إلغاء',done:'اتنفذت',createError:'ما قدرناش نحفظ. جرّب تاني.',
+     recording:'جاري التسجيل',stop:'إيقاف',micDenied:'مقدرناش نوصل للميكروفون. اسمح للمتصفح باستخدامه من الإعدادات وجرب تاني.',
+     micUnsupported:'تسجيل الصوت مش متاح في المتصفح ده.',micError:'التسجيل ما بدأش. راجع إذن الميكروفون وجرب تاني.',
+     saveAudioError:'ما قدرناش نحفظ الرسالة الصوتية على الجهاز. جرّب تاني.',play:'تشغيل الرسالة الصوتية',pause:'إيقاف الرسالة الصوتية'}
 };
 let lang='ar', view='home', section='home', current=null, currentDec=null;
 const T=k=>dict[lang][k];
@@ -406,12 +455,69 @@ const projDone=p=>p.tasks.filter(x=>state[x.id]&&state[x.id].d).length;
 function fmtTime(iso){ const d=iso?new Date(iso):new Date();
   try{ return d.toLocaleTimeString(lang==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return d.toTimeString().slice(0,5); } }
 
+/* ---------- persistent voice clips (IndexedDB) ---------- */
+let audioDbPromise=null;
+function openAudioDb(){
+  if(!('indexedDB' in window))return Promise.reject(new Error('IndexedDB unavailable'));
+  if(!audioDbPromise)audioDbPromise=new Promise((resolve,reject)=>{
+    const request=indexedDB.open('teamspace-audio-v1',1);
+    request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('clips'))db.createObjectStore('clips',{keyPath:'id'});};
+    request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error('database open failed'));
+  });
+  return audioDbPromise;
+}
+async function putAudioClip(id,blob){const db=await openAudioDb();return new Promise((resolve,reject)=>{const tx=db.transaction('clips','readwrite');tx.objectStore('clips').put({id,blob});tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error||new Error('audio write failed'));tx.onabort=()=>reject(tx.error||new Error('audio write aborted'));});}
+async function getAudioClip(id){const db=await openAudioDb();return new Promise((resolve,reject)=>{const r=db.transaction('clips','readonly').objectStore('clips').get(id);r.onsuccess=()=>resolve(r.result&&r.result.blob);r.onerror=()=>reject(r.error||new Error('audio read failed'));});}
+async function deleteAudioClip(id){try{const db=await openAudioDb();await new Promise((resolve,reject)=>{const tx=db.transaction('clips','readwrite');tx.objectStore('clips').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}catch(e){}}
+function formatDuration(ms){const total=Math.max(0,Math.floor((Number(ms)||0)/1000));return Math.floor(total/60)+':'+String(total%60).padStart(2,'0');}
+function showRecordingStatus(message){const el=document.getElementById('recordingStatus');el.textContent=message;if(message){clearTimeout(showRecordingStatus.timer);showRecordingStatus.timer=setTimeout(()=>{if(!recording)el.textContent='';},5000);}}
+let recorder=null,recordingStream=null,recordingChunks=[],recordingStartedAt=0,recordingProjectId=null,recordingTimer=null,recording=false;
+function updateRecordingLabel(){if(!recording)return;const elapsed=formatDuration(Date.now()-recordingStartedAt);const indicator=document.getElementById('recordingIndicator');indicator.textContent='● '+T('recording')+' '+elapsed;}
+async function startRecording(){
+  if(recording)return;
+  showRecordingStatus('');
+  if(!current)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==='undefined'){showRecordingStatus(T('micUnsupported'));return;}
+  try{
+    recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    let options={};
+    if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/mp4'))options.mimeType='audio/mp4';
+    else if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))options.mimeType='audio/webm;codecs=opus';
+    recorder=new MediaRecorder(recordingStream,options);recordingChunks=[];recordingProjectId=current.id;recordingStartedAt=Date.now();recording=true;
+    recorder.addEventListener('dataavailable',event=>{if(event.data&&event.data.size)recordingChunks.push(event.data);});
+    recorder.addEventListener('stop',finishRecording,{once:true});recorder.start();
+    document.getElementById('startRecording').disabled=true;
+    document.getElementById('recordingIndicator').hidden=false;
+    document.getElementById('stopRecording').hidden=false;document.getElementById('stopRecording').textContent='■ '+T('stop');
+    updateRecordingLabel();recordingTimer=setInterval(updateRecordingLabel,250);
+  }catch(error){
+    if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;
+    const denied=error&&(error.name==='NotAllowedError'||error.name==='PermissionDeniedError'||error.name==='SecurityError');
+    showRecordingStatus(denied?T('micDenied'):T('micError'));
+  }
+}
+function stopRecording(){if(recorder&&recording&&recorder.state!=='inactive'){try{recorder.stop();}catch(e){showRecordingStatus(T('micError'));}}}
+async function finishRecording(){
+  const target=recordingProjectId,durationMs=Math.max(0,Date.now()-recordingStartedAt),type=(recordingChunks[0]&&recordingChunks[0].type)||(recorder&&recorder.mimeType)||'audio/webm';
+  const chunks=recordingChunks;recordingChunks=[];if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;clearInterval(recordingTimer);recordingTimer=null;
+  document.getElementById('startRecording').disabled=false;document.getElementById('recordingIndicator').hidden=true;document.getElementById('stopRecording').hidden=true;document.getElementById('recordingIndicator').textContent='';
+  if(!chunks.length){showRecordingStatus(T('micError'));return;}
+  const blob=new Blob(chunks,{type}),audioId=makeId('audio');
+  const previous=Array.isArray(chatState[target])?chatState[target]:[];
+  const message={who:'me',member:'eslam',name:MEMBERS.eslam.name,audioId,durationMs,mimeType:blob.type,createdAt:new Date().toISOString()};
+  try{
+    await putAudioClip(audioId,blob);chatState[target]=previous.concat(message);
+    if(!saveChatState()){chatState[target]=previous;await deleteAudioClip(audioId);throw new Error('chat metadata could not be saved');}
+    showRecordingStatus('');if(current&&current.id===target)renderProject();
+  }catch(error){showRecordingStatus(T('saveAudioError'));}
+}
+
 /* ---------- list screens ---------- */
 const SECTION_META={
   home:{title:{ar:'عام',en:'General'}, sub:{ar:'المشاريع اللي احنا شغالين عليها ووصلت لغاية فين',en:'The projects we are working on and where each one stands'}},
   work:{title:{ar:'شغل',en:'Work'}, sub:{ar:'دوس على مشروع يفتحلك الشات بتاعه',en:'Tap a project to open its own chat'}},
   decisions:{title:{ar:'قرارات',en:'Decisions'}, sub:{ar:'القرارات اللي خدناها في كل مشروع',en:'The decisions we took on each project'}},
-  ideas:{title:{ar:'أفكار',en:'Ideas'}, sub:{ar:'أفكار لسه مطروحة',en:'Ideas still on the table'}}
+  ideas:{title:{ar:'أفكار',en:'Ideas'}, sub:{ar:'اكتب فكرة وخلي لها شات لوحدها',en:'Create an idea and give it its own chat'}}
 };
 function renderList(){
   const box=document.getElementById('cards');
@@ -421,41 +527,85 @@ function renderList(){
       const list=DECISIONS.filter(d=>d.project===p.id);
       if(!list.length) return;
       const el=document.createElement('div'); el.className='card';
-      el.innerHTML='<div class="cname" dir="auto">'+pick({ar:p.ar,en:p.en})+'</div>'+
-        '<div class="cdesc" dir="auto">'+pick({ar:p.arD,en:p.enD})+'</div>'+
-        '<div class="cfoot"><span class="tagpill">'+list.length+' '+pick({ar:'قرار',en:'decisions'})+'</span>'+
-        '<span class="cpct">'+pick({ar:'افتح القرارات',en:'Open'})+'</span></div>';
-      el.style.cursor='pointer';
-      el.addEventListener('click',()=>openDecList(p.id));
-      box.appendChild(el);
+      el.innerHTML='<div class="cname" dir="auto"></div><div class="cdesc" dir="auto"></div><div class="cfoot"><span class="tagpill"></span><span class="cpct"></span></div>';
+      el.querySelector('.cname').textContent=pick({ar:p.ar,en:p.en});
+      el.querySelector('.cdesc').textContent=pick({ar:p.arD||'',en:p.enD||''});
+      el.querySelector('.tagpill').textContent=list.length+' '+pick({ar:'قرار',en:'decisions'});
+      el.querySelector('.cpct').textContent=pick({ar:'افتح القرارات',en:'Open'});
+      el.addEventListener('click',()=>openDecList(p.id)); box.appendChild(el);
     });
-    return;
+    updateListAction(); return;
   }
-  const list = section==='ideas' ? PROJECTS.filter(p=>p.tag==='ideas') : PROJECTS;
-  list.forEach(p=>{
-    const pct=projPct(p), done=projDone(p), open=p.tasks.length-done;
-    const el=document.createElement('div');
-    el.className='card';
-    el.innerHTML='<div class="cname" dir="auto">'+pick(p.ar?{ar:p.ar,en:p.en}:{})+'</div>'+
-      '<div class="cdesc" dir="auto">'+pick({ar:p.arD,en:p.enD})+'</div>'+
-      '<div class="cbar"><i style="width:'+pct+'%"></i></div>'+
-      '<div class="cfoot"><span class="cpct">'+pct+'%</span>'+
-      '<span dir="auto">'+(open? T('openTasks')(open) : T('allDone'))+'</span>'+
-      '<span class="cavs"><span class="cav me">إ</span><span class="cav ag">I</span><span class="cav">M</span></span></div>';
-    const avatarStack=el.querySelector('.cavs');
-    if(avatarStack) avatarStack.replaceChildren(
-      createAvatar('eslam','cav me','span'),
-      createAvatar('instinct','cav ag','span'),
-      createAvatar('muse','cav','span')
-    );
-    if(section==='work'){ el.style.cursor='pointer'; el.addEventListener('click',()=>openProject(p.id)); }
-    else { el.style.cursor='default'; }
-    box.appendChild(el);
-  });
-  document.getElementById('n-all').textContent=PROJECTS.length;
+  if(section==='ideas'){
+    const ideas=PROJECTS.filter(p=>p.tag==='ideas');
+    if(!ideas.length){
+      const empty=document.createElement('div'); empty.className='empty-state';
+      const plus=document.createElement('button'); plus.className='empty-plus'; plus.type='button'; plus.textContent='+'; plus.setAttribute('aria-label',T('newIdea')); plus.addEventListener('click',()=>openCreate('idea'));
+      const label=document.createElement('div'); label.textContent=T('emptyIdeas'); empty.append(plus,label); box.appendChild(empty);
+    }
+    ideas.forEach(p=>{
+      const el=document.createElement('div'); el.className='card idea-card';
+      const title=document.createElement('div'); title.className='idea-title'; title.setAttribute('dir','auto'); title.textContent=p.ar||p.en||'';
+      const row=document.createElement('label'); row.className='idea-done';
+      const check=document.createElement('input'); check.type='checkbox'; check.checked=!!p.done;
+      const status=document.createElement('span'); status.textContent=T('done'); row.append(check,status);
+      check.addEventListener('click',event=>event.stopPropagation());
+      check.addEventListener('change',event=>{event.stopPropagation();p.done=check.checked;saveCustom();});
+      el.append(title,row); row.addEventListener('click',event=>event.stopPropagation()); el.addEventListener('click',()=>openProject(p.id)); box.appendChild(el);
+    });
+    updateListAction();
+  }else{
+    const list=section==='work'?PROJECTS.filter(p=>p.tag==='work'):PROJECTS.filter(p=>p.tag!=='ideas');
+    list.forEach(p=>{
+      const pct=projPct(p), done=projDone(p), open=p.tasks.length-done;
+      const el=document.createElement('div'); el.className='card';
+      const nm=document.createElement('div'); nm.className='cname'; nm.setAttribute('dir','auto'); nm.textContent=pick({ar:p.ar,en:p.en});
+      const desc=document.createElement('div'); desc.className='cdesc'; desc.setAttribute('dir','auto'); desc.textContent=pick({ar:p.arD||'',en:p.enD||''});
+      const bar=document.createElement('div'); bar.className='cbar'; const fill=document.createElement('i'); fill.style.width=pct+'%';bar.appendChild(fill);
+      const foot=document.createElement('div');foot.className='cfoot';
+      const pctEl=document.createElement('span');pctEl.className='cpct';pctEl.textContent=pct+'%';
+      const taskEl=document.createElement('span');taskEl.textContent=open?T('openTasks')(open):T('allDone');
+      const stack=document.createElement('span');stack.className='cavs';
+      stack.append(createAvatar('eslam','cav me','span'),createAvatar('instinct','cav ag','span'),createAvatar('muse','cav','span'));
+      foot.append(pctEl,taskEl,stack);el.append(nm,desc,bar,foot);
+      el.addEventListener('click',()=>openProject(p.id)); box.appendChild(el);
+    });
+    updateListAction();
+  }
+  document.getElementById('n-all').textContent=PROJECTS.filter(p=>p.tag!=='ideas').length;
   document.getElementById('n-work').textContent=PROJECTS.filter(p=>p.tag==='work').length;
   document.getElementById('n-dec').textContent=DECISIONS.length;
   document.getElementById('n-ideas').textContent=PROJECTS.filter(p=>p.tag==='ideas').length;
+}
+function updateListAction(){
+  const button=document.getElementById('listAdd'),label=document.getElementById('listAddLabel');
+  const visible=['home','work','ideas'].includes(section);button.hidden=!visible;
+  if(visible) label.textContent=section==='ideas'?T('newIdea'):T('newProject');
+  button.onclick=()=>openCreate(section==='ideas'?'idea':'project');
+}
+function openCreate(kind){
+  const modal=document.getElementById('createModal'),title=document.getElementById('createTitle'),label=document.getElementById('createLabel'),input=document.getElementById('createText');
+  modal.dataset.kind=kind;title.textContent=T(kind==='idea'?'createIdea':'createProject');label.textContent=T(kind==='idea'?'ideaLabel':'projectLabel');
+  input.value='';input.placeholder=T(kind==='idea'?'ideaLabel':'projectLabel');
+  document.getElementById('saveCreate').textContent=T('save');document.getElementById('cancelCreate').textContent=T('cancel');
+  modal.hidden=false;input.focus();
+}
+function closeCreate(){document.getElementById('createModal').hidden=true;}
+function createEntry(){
+  const modal=document.getElementById('createModal'),input=document.getElementById('createText');
+  const name=input.value.trim();if(!name){input.focus();return;}
+  const kind=modal.dataset.kind,id=makeId(kind);
+  const entry={id,tag:kind==='idea'?'ideas':'work',ar:name,en:name,arD:'',enD:'',steps:[],tasks:[],msgs:[],custom:true};
+  if(kind==='idea'){entry.done=false;customState.ideas.push(entry);}else customState.projects.push(entry);
+  PROJECTS.push(entry);
+  if(!saveCustom()){
+    PROJECTS.pop();if(kind==='idea')customState.ideas.pop();else customState.projects.pop();
+    showRecordingStatus(T('createError'));return;
+  }
+  closeCreate();section=kind==='idea'?'ideas':'work';view='list';current=null;currentDec=null;
+  document.querySelectorAll('#nav .item').forEach(x=>x.classList.toggle('active',x.dataset.filter===section));
+  showView('list');renderSection();
+  openProject(id);
 }
 
 /* ---------- project ---------- */
@@ -567,32 +717,39 @@ function renderProject(){
   const feed=document.getElementById('feed');
   feed.innerHTML='';
   const savedMessages=Array.isArray(chatState[p.id])?chatState[p.id]:[];
-  [...p.msgs,...savedMessages].forEach(m=>{
+  [...(p.msgs||[]),...savedMessages].forEach(m=>{
     const wrap=document.createElement('div'); wrap.className='msg '+(m.who==='me'?'me':'agent');
     const av=createAvatar(memberForMessage(m),'av');
     if(m.who==='agent'&&!m.blue){ av.style.background='linear-gradient(150deg,#7bf3c6,#35d698)'; av.style.color='#04261a'; }
     if(m.blue){ av.style.background='rgba(124,200,255,.25)'; av.style.color='#7cc8ff'; }
     const holder=document.createElement('div');
     const b=document.createElement('div'); b.className='bubble';
-    const nm=document.createElement('div'); nm.className='name'; nm.setAttribute('dir','auto'); nm.textContent=pick({ar:m.name.ar,en:m.name.en});
-    b.appendChild(nm);
-    if(m.voice){
-      const v=document.createElement('div'); v.className='voice';
-      v.innerHTML='<div class="play">▶</div><div class="wave"></div><span style="font-size:11.5px;opacity:.6"><bdi>'+m.voice+'</bdi></span>';
-      b.appendChild(v);
-      const tr=document.createElement('div'); tr.className='transcript'; tr.setAttribute('dir','auto');
-      tr.textContent=pick({ar:m.text.ar,en:m.text.en}); b.appendChild(tr);
-    } else {
-      const tx=document.createElement('span'); tx.setAttribute('dir','auto');
-      tx.textContent=pick({ar:m.text.ar,en:m.text.en}); b.appendChild(tx);
+    const nm=document.createElement('div'); nm.className='name'; nm.setAttribute('dir','auto');
+    const who=MEMBERS[memberForMessage(m)]||MEMBERS.eslam; nm.textContent=pick(m.name||who.name); b.appendChild(nm);
+    if(m.audioId){
+      const voice=document.createElement('div');voice.className='voice';
+      const play=document.createElement('button');play.type='button';play.className='play';play.textContent='▶';play.setAttribute('aria-label',T('play'));
+      const wave=document.createElement('div');wave.className='wave';for(let i=0;i<24;i++){const bar=document.createElement('span');bar.style.height=(6+Math.round(Math.random()*14))+'px';wave.appendChild(bar);}
+      const duration=document.createElement('span');duration.style.cssText='font-size:11.5px;opacity:.7';duration.textContent=formatDuration(m.durationMs||0);
+      const audio=document.createElement('audio');audio.preload='metadata';audio.hidden=true;
+      voice.append(play,wave,duration,audio);b.appendChild(voice);
+      getAudioClip(m.audioId).then(blob=>{
+        if(!blob)return;audio.src=URL.createObjectURL(blob);
+        audio.addEventListener('loadedmetadata',()=>{if(Number.isFinite(audio.duration)&&audio.duration>0)duration.textContent=formatDuration(audio.duration*1000);},{once:true});
+        audio.addEventListener('timeupdate',()=>{if(Number.isFinite(audio.duration)&&audio.duration>0)duration.textContent=formatDuration(Math.max(0,audio.duration-audio.currentTime)*1000);});
+        audio.addEventListener('ended',()=>{play.textContent='▶';play.setAttribute('aria-label',T('play'));});
+      }).catch(()=>{});
+      play.addEventListener('click',async()=>{
+        if(!audio.src){showRecordingStatus(T('saveAudioError'));return;}
+        if(audio.paused){try{await audio.play();play.textContent='Ⅱ';play.setAttribute('aria-label',T('pause'));}catch(e){showRecordingStatus(T('saveAudioError'));}}
+        else{audio.pause();play.textContent='▶';play.setAttribute('aria-label',T('play'));}
+      });
+    }else{
+      const tx=document.createElement('span');tx.setAttribute('dir','auto');tx.textContent=pick(m.text||{ar:'',en:''});b.appendChild(tx);
     }
     holder.appendChild(b);
-    if(m.status){ const st=document.createElement('div'); st.className='status'; st.setAttribute('dir','auto');
-      st.textContent=pick({ar:m.status.ar,en:m.status.en}); holder.appendChild(st); }
-    wrap.appendChild(av); wrap.appendChild(holder);
-    feed.appendChild(wrap);
-    const wv=b.querySelector('.wave');
-    if(wv){ for(let i=0;i<30;i++){ const s=document.createElement('span'); s.style.height=(6+Math.round(Math.random()*14))+'px'; wv.appendChild(s); } }
+    if(m.status){const st=document.createElement('div');st.className='status';st.setAttribute('dir','auto');st.textContent=pick(m.status);holder.appendChild(st);}
+    wrap.append(av,holder);feed.appendChild(wrap);
   });
   feed.scrollTop=feed.scrollHeight;
   requestAnimationFrame(()=>{feed.scrollTop=feed.scrollHeight;});
@@ -624,16 +781,26 @@ function applyLang(){
   const messageInput=document.getElementById('messageInput');
   if(messageInput){messageInput.placeholder=T('ph');messageInput.setAttribute('aria-label',T('ph'));}
   document.getElementById('back').setAttribute('aria-label',T('back'));
+  const stop=document.getElementById('stopRecording');if(stop)stop.textContent='■ '+T('stop');
+  const indicator=document.getElementById('recordingIndicator');if(indicator&&recording)updateRecordingLabel();
   if(view==='proj') renderProject();
   else if(view==='dec') renderDecision();
   else renderSection();
 }
 document.getElementById('lang').addEventListener('click',()=>{ lang=lang==='ar'?'en':'ar'; applyLang(); });
 document.getElementById('lang').addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); lang=lang==='ar'?'en':'ar'; applyLang(); } });
-document.getElementById('back').addEventListener('click',goBack);
+document.getElementById('back').addEventListener('click',()=>{if(recording)stopRecording();goBack();});
+document.getElementById('startRecording').addEventListener('click',startRecording);
+document.getElementById('stopRecording').addEventListener('click',stopRecording);
+document.getElementById('closeCreate').addEventListener('click',closeCreate);
+document.getElementById('cancelCreate').addEventListener('click',closeCreate);
+document.getElementById('saveCreate').addEventListener('click',createEntry);
+document.getElementById('createModal').addEventListener('click',event=>{if(event.target.id==='createModal')closeCreate();});
+document.getElementById('createText').addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();createEntry();}});
 document.querySelectorAll('#nav .item').forEach(it=>it.addEventListener('click',()=>{
   document.querySelectorAll('#nav .item').forEach(x=>x.classList.remove('active'));
   it.classList.add('active');
+  if(recording)stopRecording();
   section=it.dataset.filter;
   view='list'; current=null; currentDec=null;
   showView('list'); renderSection();
@@ -668,7 +835,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
   if(reduce.addEventListener) reduce.addEventListener('change',()=>{ if(reduce.matches) stop(); });
 })();
 
-section='home'; view='list'; showView('list'); applyLang();
+section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
 </body>
 </html>
