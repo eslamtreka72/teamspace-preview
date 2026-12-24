@@ -13,6 +13,7 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
+var BUILD="v25";
 var MAX_FILE=2*1024*1024;
 var CHUNK_BYTES=700000;
 var DISMISS_KEY="teamspace.auth.dismissed.v1";
@@ -212,7 +213,7 @@ function paintChip(){
   if(user){
     chip.classList.add("on");
     chip.innerHTML='<span class="account-dot"></span><span class="account-name"></span>';
-    chip.querySelector(".account-name").textContent=(user.displayName||user.email||"حساب").split("@")[0];
+    chip.querySelector(".account-name").textContent=memberName(user);
     chip.setAttribute("aria-label",L("حسابك — اضغط للخروج","Your account — tap to sign out"));
   }else{
     chip.classList.remove("on");
@@ -233,6 +234,7 @@ function openAccountSheet(){
     '</div>'+
     '<p class="auth-note">'+L("ابعت المعرّف ده لميوز عشان يتحط في قواعد التيم.","Send this ID so it can be added to the team rules.")+'</p>'+
     '<p class="auth-note">'+L("الشات والأهداف بتتحفظ في تيم واحد ومشتركة مع الأعضاء التلاتة.","Chat and goals are stored once for the team and shared by all three members.")+'</p>'+
+    '<p class="auth-note build-line">'+L("الإصدار ","Build ")+BUILD+'</p>'+
     '<div class="pw-box">'+
       '<div class="pw-title">'+L("تغيير كلمة المرور","Change password")+'</div>'+
       '<input id="pwCurrent" class="auth-input" type="password" dir="ltr" autocomplete="current-password" placeholder="'+L("الباسورد الحالي","Current password")+'">'+
@@ -311,11 +313,16 @@ function tsOf(v){
   try{ if(!v)return 0; if(typeof v.toDate==="function")return v.toDate().getTime(); if(v.seconds)return v.seconds*1000; var d=new Date(v); return isNaN(d)?0:d.getTime(); }catch(e){return 0;}
 }
 function stamp(){ try{ var FV=firebase&&firebase.firestore&&firebase.firestore.FieldValue; if(FV&&typeof FV.serverTimestamp==="function") return FV.serverTimestamp(); }catch(e){} return new Date().toISOString(); }
-function displayName(){
-  if(!user)return "—";
-  if(user.displayName)return user.displayName;
-  var e=user.email||"";return e.split("@")[0]||"عضو";
+function memberName(u){
+  if(!u)return "—";
+  if(u.displayName)return u.displayName;
+  var e=u.email||"";var local=e.split("@")[0]||"";
+  var tag=local.split("+")[1]||"";
+  tag=tag.replace(/[._-]+/g," ").trim();
+  if(tag)return tag.charAt(0).toUpperCase()+tag.slice(1);
+  return local||"عضو";
 }
+function displayName(){ return memberName(user); }
 function onUser(u){
   user=u||null;
   window.__cloudUser=user?user.uid:null;
@@ -564,6 +571,7 @@ function hooks(){
         : L("معاينة محلية: الرسايل مش هتوصل للتيم","Local preview: messages do not reach the team");
     }catch(e){console.error(e);}
   };
+  window.addEventListener("focus",paintComposer);
   var _sendChatMessage=sendChatMessage;
   sendChatMessage=function(){
     if(mode==="cloud"&&user&&current){
@@ -666,6 +674,15 @@ function maybePromptAuth(){
   if(dismissed)return;
   openAuth("signin");
 }
+function readyForWrites(){ return !!db || !user; }
+function paintComposer(){
+  var send=document.getElementById("sendMessage");
+  if(!send)return;
+  var ok=readyForWrites();
+  send.disabled=!ok;
+  send.setAttribute("aria-disabled",ok?"false":"true");
+  send.title=ok?"":L("لسه بنجهز الاتصال — استنى ثانية","Still connecting — one moment");
+}
 function capInputs(){
   var mi=document.getElementById("messageInput");
   if(mi&&!mi.getAttribute("maxlength"))mi.setAttribute("maxlength","4000");
@@ -673,7 +690,7 @@ function capInputs(){
   if(gi&&!gi.getAttribute("maxlength"))gi.setAttribute("maxlength","500");
 }
 async function boot(){
-  buildAuthUI();accountChip();addAttachButton();hooks();capInputs();
+  buildAuthUI();accountChip();addAttachButton();hooks();capInputs();paintComposer();
   try{
     if(!window.firebase){
       await loadScript(SDK+"firebase-app-compat.js");
@@ -692,7 +709,8 @@ async function boot(){
         setAuthError(L("الإيميل ده مسجل بطريقة دخول تانية — جرّب بالإيميل والباسورد.","That email is registered with another sign-in method — use email and password."));
       else setAuthError(authErrorText(err));
     });
-    fbauth.onAuthStateChanged(function(u){onUser(u);if(!u)maybePromptAuth();});
+    paintComposer();
+    fbauth.onAuthStateChanged(function(u){onUser(u);paintComposer();if(!u)maybePromptAuth();});
   }catch(e){
     mode="offline";noteFor("offline");console.warn("shared mode off:",e&&e.message);
   }
