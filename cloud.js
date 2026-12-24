@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v37";
-var BUILD_ID="b37-2246";
+var BUILD="v38";
+var BUILD_ID="b38-2253";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -25,7 +25,7 @@ var DISMISS_KEY="teamspace.auth.dismissed.v1";
 var auth=null,db=null,fbauth=null,fbstore=null;
 var mode="local";            // local | cloud | offline
 var user=null;
-var cloudGoals={},cloudMsgs={};
+var cloudGoals={},cloudMsgs={},pendingCloudMsgs={};
 var unsubMsgs=null,unsubGoals=null,unsubMember=null;
 var feedCache={};            // fileId -> objectURL
 var localFiles={};           // demo-mode attachments (this session)
@@ -435,7 +435,7 @@ function fmtClock(v){
   try{return new Date(t).toLocaleTimeString(lang==="ar"?"ar-EG":"en-GB",{hour:"2-digit",minute:"2-digit"});}catch(e){return "";}
 }
 function feedSignature(){
-  var list=cloudMsgs[current.id]||[];
+  var list=feedList();
   return list.map(function(m){
     var ts=m.createdAt?(m.createdAt.seconds||m.createdAt):"";
     return (m.id||"")+"|"+(m.text||"").length+"|"+((m.attachment&&m.attachment.fileId)||"")+"|"+ts;
@@ -443,6 +443,7 @@ function feedSignature(){
 }
 function capturePlayback(){ return null; }
 function restorePlayback(){ /* playback lives in audioPool and survives re-renders */ }
+function feedList(){return (cloudMsgs[current.id]||[]).concat(pendingCloudMsgs[current.id]||[]);}
 function renderCloudFeed(feed){
   var sig=feedSignature();
   var list0=cloudMsgs[current.id]||[];
@@ -453,7 +454,7 @@ function renderCloudFeed(feed){
   var playing=capturePlayback(feed);
   feed.dataset.sig=sig;
   feed.innerHTML="";
-  var list=cloudMsgs[current.id]||[];
+  var list=feedList();
   if(!list.length){
     var empty=el("div","cloud-empty");
     empty.textContent=L("مفيش رسايل لسه في المشروع ده — ابدأ انت.","No messages here yet — start the conversation.");
@@ -468,6 +469,7 @@ function renderCloudFeed(feed){
     var holder=el("div");
     var b=el("div","bubble");
     var nm=el("div","name",(m.authorName||"—")+" · "+fmtClock(m.createdAt));
+    if(m.pending)nm.textContent+=" · "+L("بيتبعت…","Sending…");
     nm.setAttribute("dir","auto");
     b.appendChild(nm);
     if(m.text){var tx=el("span");tx.setAttribute("dir","auto");tx.textContent=m.text;b.appendChild(tx);}
@@ -679,6 +681,7 @@ function audioFor(ref){
   entry.audio.preload="metadata";
   entry.audio.dataset.file=key;
   audioPool[key]=entry;
+  if(ref.localUrl){entry.url=ref.localUrl;entry.audio.src=ref.localUrl;entry.ready=true;return entry;}
   fetchAttachmentBlob(ref).then(function(u){
     entry.url=u;entry.audio.src=u;entry.ready=true;
     var ui=document.querySelector('.tgp[data-file="'+key+'"]');
@@ -830,10 +833,17 @@ function hooks(){
       if(delBtn)delBtn.disabled=true;
       diag("voice-upload-start",clip.blob.size);
       if(timeEl)timeEl.textContent=L("بيتبعت…","Sending…");
+      var pid=current.id;
+      var tempId="t"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+      var tempMsg={id:tempId,authorUid:user.uid,authorName:displayName(),createdAt:Date.now(),pending:true,attachment:{fileId:tempId,name:"voice.webm",size:clip.blob.size,type:clip.mimeType||"audio/webm",isImage:false,localUrl:URL.createObjectURL(clip.blob)}};
+      (pendingCloudMsgs[pid]=pendingCloudMsgs[pid]||[]).push(tempMsg);
+      clearPendingClip();
+      var f=$("feed");if(f){f.dataset.sig="";renderCloudFeed(f);}
       try{
         var vref=await uploadAttachment({blob:clip.blob,name:"voice-"+Date.now().toString(36)+".webm",size:clip.blob.size,type:clip.mimeType||"audio/webm",isImage:false});
         await db.collection(TEAM+"/projects/"+current.id+"/messages").add({text:"",authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:vref});
         diag("voice-upload-done");
+        pendingCloudMsgs[pid]=(pendingCloudMsgs[pid]||[]).filter(function(m){return m.id!==tempId;});var f2=$("feed");if(f2){f2.dataset.sig="";renderCloudFeed(f2);}
         clearPendingClip();
       }catch(err){
         clip.sending=false;
@@ -841,6 +851,8 @@ function hooks(){
         if(sendBtn)sendBtn.disabled=false;
         if(delBtn)delBtn.disabled=false;
         diag("voice-upload-failed",(err&&err.code)||"");
+        pendingCloudMsgs[pid]=(pendingCloudMsgs[pid]||[]).filter(function(m){return m.id!==tempId;});var f3=$("feed");if(f3){f3.dataset.sig="";renderCloudFeed(f3);}
+        setPendingClip(clip);
         toastError(err);
       }
       return;
