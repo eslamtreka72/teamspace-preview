@@ -47,7 +47,7 @@ function errText(err){
   if(code.indexOf("network-request-failed")>=0||code.indexOf("unavailable")>=0)
     return L("مش قادرين نوصل لفايربيز — جرّب تاني.","Cannot reach Firebase — try again.");
   if(code.indexOf("permission-denied")>=0)
-    return L("القواعد مش مفعّلة للمسارات دي لسه.","The rules for these paths are not deployed yet.");
+    return L("الحساب ده مش عضو في التيم — مش مسموح له يقرا أو يكتب هنا.","This account is not a team member — it cannot read or write here.");
   if(code.indexOf("unauthorized")>=0)
     return L("محتاج تدخل بحساب الأول.","Sign in first.");
   return L("حصلت مشكلة: ","Something went wrong: ")+code;
@@ -310,7 +310,7 @@ function noteFor(state){
 function tsOf(v){
   try{ if(!v)return 0; if(typeof v.toDate==="function")return v.toDate().getTime(); if(v.seconds)return v.seconds*1000; var d=new Date(v); return isNaN(d)?0:d.getTime(); }catch(e){return 0;}
 }
-function stamp(){ return fbstore?fbstore.FieldValue.serverTimestamp():new Date().toISOString(); }
+function stamp(){ try{ var FV=firebase&&firebase.firestore&&firebase.firestore.FieldValue; if(FV&&typeof FV.serverTimestamp==="function") return FV.serverTimestamp(); }catch(e){} return new Date().toISOString(); }
 function displayName(){
   if(!user)return "—";
   if(user.displayName)return user.displayName;
