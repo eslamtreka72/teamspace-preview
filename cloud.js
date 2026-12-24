@@ -13,7 +13,7 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v30";
+var BUILD="v31";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -452,6 +452,7 @@ function renderCloudFeed(feed){
   var playing=capturePlayback(feed);
   feed.dataset.sig=sig;
   feed.innerHTML="";
+  var list=cloudMsgs[current.id]||[];
   if(!list.length){
     var empty=el("div","cloud-empty");
     empty.textContent=L("مفيش رسايل لسه في المشروع ده — ابدأ انت.","No messages here yet — start the conversation.");
