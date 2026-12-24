@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مساحتنا — معاينة</title>
+<style>
+:root{
+  --accent:#46e3a8; --blue:#7cc8ff; --yellow:#ffd166; --red:#ff8f86; --orange:#ffb072;
+  --text:#f3fafa;
+  --glass:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.055));
+  --stroke:rgba(255,255,255,.13);
+  --sheen:rgba(255,255,255,.42);
+  --shadow:0 18px 44px rgba(0,0,0,.38);
+  --press:cubic-bezier(.32,1.28,.48,1);
+  --smooth:cubic-bezier(.25,.8,.3,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; font-family:"SF Pro Text","SF Pro Display","Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
+  font-size:14px; color:var(--text); background:#061117; overflow:hidden;
+}
+/* aurora background */
+.bg{position:fixed; inset:0; z-index:-2; background:radial-gradient(120% 120% at 30% 0%, #0d4a41 0%, #08252b 52%, #061117 100%);}
+.blob{position:absolute; border-radius:50%; filter:blur(64px); opacity:.55; animation:drift 46s ease-in-out infinite alternate;}
+.b1{width:520px;height:520px;background:#0f8a78; top:-120px; right:-80px;}
+.b2{width:460px;height:460px;background:#0a5d8c; bottom:-140px; left:-60px; animation-delay:-12s;}
+.b3{width:380px;height:380px;background:#d98a35; opacity:.5; top:40%; left:35%; animation-delay:-24s;}
+.b4{width:420px;height:420px;background:#16a06b; bottom:-60px; right:10%; animation-delay:-6s;}
+@keyframes drift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(40px,-30px,0) scale(1.12)}}
+
+.app{position:relative; z-index:1; display:flex; height:100vh; height:100dvh; padding:14px; gap:14px}
+
+/* sidebar */
+.side{
+  width:228px; flex:0 0 228px; border-radius:30px; background:var(--glass);
+  -webkit-backdrop-filter:blur(30px) saturate(175%); backdrop-filter:blur(30px) saturate(175%);
+  border:1px solid var(--stroke); box-shadow:var(--shadow); padding:18px 14px; position:relative; overflow:hidden;
+}
+.side:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--sheen),transparent 42%);opacity:.12;pointer-events:none}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 8px 18px}
+.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(150deg,#7bf3c6,#35d698);display:grid;place-items:center;color:#04261a;font-weight:700}
+.brand b{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.brand span{display:block;font-size:11px;opacity:.6}
+.nav{display:flex;flex-direction:column;gap:6px}
+.item{height:42px;border-radius:14px;display:flex;align-items:center;gap:10px;padding:0 12px;cursor:pointer;transition:background .28s var(--smooth),transform .28s var(--press)}
+.item:hover{background:rgba(255,255,255,.07)}
+.item.active{background:rgba(255,255,255,.15)}
+.item.active svg{stroke:var(--accent)}
+.item svg{width:20px;height:20px;stroke:rgba(243,250,250,.85);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.item .t{font-size:13.5px}
+.count{margin-inline-start:auto;min-width:20px;height:20px;border-radius:9px;background:rgba(70,227,168,.18);color:var(--accent);font-size:11px;display:grid;place-items:center;padding:0 6px}
+.side-foot{position:absolute;bottom:14px;right:14px;left:14px;display:flex;align-items:center;gap:8px;font-size:11.5px;opacity:.7}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+
+/* main */
+.main{flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; padding:34px 30px 30px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}
+h1{margin:0;font-size:34px;font-weight:650;letter-spacing:-.02em}
+.sub{opacity:.6;font-size:12.5px;margin-top:6px}
+.agents{display:flex;gap:8px}
+.chip{height:30px;border-radius:15px;padding:0 12px;display:flex;align-items:center;gap:7px;font-size:12px;background:var(--glass);border:1px solid var(--stroke)}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
+.chip.off i{background:rgba(255,255,255,.35)}
+
+.feed{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:flex-start;gap:14px;padding:2px 2px 16px;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 20px),transparent 100%);
+  mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 20px),transparent 100%)}
+.msg{display:flex;gap:10px;max-width:78%}
+.msg .av{width:32px;height:32px;border-radius:11px;flex:0 0 32px;display:grid;place-items:center;font-size:12px;font-weight:650;background:rgba(255,255,255,.12)}
+.msg.me{align-self:flex-start}
+.msg.agent{align-self:flex-end;flex-direction:row-reverse}
+.bubble{border-radius:24px;padding:12px 16px;background:var(--glass);border:1px solid var(--stroke);box-shadow:0 10px 26px rgba(0,0,0,.22);line-height:1.65}
+.msg.agent .bubble{background:linear-gradient(160deg,rgba(70,227,168,.16),rgba(255,255,255,.05));border-color:rgba(70,227,168,.28)}
+.name{font-size:11.5px;opacity:.6;margin-bottom:4px}
+.voice{display:flex;align-items:center;gap:10px}
+.play{width:34px;height:34px;border-radius:50%;background:linear-gradient(150deg,#7bf3c6,#35d698);display:grid;place-items:center;color:#04261a;font-size:12px}
+.wave{display:flex;align-items:center;gap:2px;height:22px}
+.wave span{width:2.5px;border-radius:2px;background:rgba(243,250,250,.55)}
+.transcript{margin-top:10px;padding:10px 12px;border-radius:16px;background:rgba(0,0,0,.22);font-size:12.5px;opacity:.85}
+.status{font-size:11px;opacity:.55;margin-top:6px;text-align:end}
+
+/* each bubble, transcript and status takes its direction from its own content */
+.bubble,.transcript,.status,.name,.pmeta,.task span{unicode-bidi:plaintext}
+.bubble,.transcript,.name,.status,.pmeta{text-align:start}
+.status{text-align:end}
+bdi{unicode-bidi:isolate}
+
+.composer{padding:10px 0 24px}
+.box{height:38px;border-radius:19px;background:var(--glass);border:1px solid var(--stroke);display:flex;align-items:center;gap:10px;padding:0 8px 0 16px}
+.box .ph{opacity:.5;font-size:13px;flex:1}
+.mic,.send{height:30px;border-radius:15px;display:grid;place-items:center;padding:0 14px;font-size:12.5px;cursor:pointer;transition:transform .28s var(--press)}
+.mic{background:rgba(255,255,255,.10)}
+.send{background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a;font-weight:650}
+.send:active,.mic:active,.btn:active{transform:scale(.95)}
+.btn{height:40px;border-radius:20px;padding:0 18px;display:inline-flex;align-items:center;gap:8px;background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a;font-weight:650;border:0;cursor:pointer}
+
+@media (max-width:760px){
+  .app{flex-direction:column;padding:10px;gap:10px}
+  .side{width:auto;flex:0 0 auto;border-radius:22px;padding:10px 12px}
+  .brand{padding:2px 4px 10px}
+  .nav{flex-direction:row;gap:8px;overflow:auto}
+  .item{height:38px;padding:0 12px;white-space:nowrap}
+  .count{display:none}
+  .side-foot{display:none}
+  .main{padding:12px 12px 12px}
+  .head{margin-bottom:10px}
+  h1{font-size:26px}
+  .sub{font-size:11.5px}
+  .agents{display:none}
+  .msg{max-width:94%}
+  .bubble{padding:10px 13px;border-radius:20px}
+  .composer{padding:8px 0 6px}
+}
+
+/* pointer follow — sits BEHIND the app layer, never over text or buttons */
+#glow{position:fixed;top:0;left:0;width:520px;height:520px;border-radius:50%;pointer-events:none;z-index:-1;
+  background:radial-gradient(circle,rgba(70,227,168,.20),rgba(70,227,168,0) 62%);
+  will-change:transform;mix-blend-mode:screen}
+.card-lift{transition:transform .28s var(--smooth)}
+
+/* header controls */
+.lang{height:30px;border-radius:15px;padding:0 12px;background:var(--glass);border:1px solid var(--stroke);
+  color:var(--text);font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer;transition:transform .28s var(--press)}
+.lang:active{transform:scale(.95)}
+
+/* project panel */
+.project{background:var(--glass);border:1px solid var(--stroke);border-radius:24px;box-shadow:var(--shadow);
+  padding:14px 16px;margin-bottom:14px}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.ptitle{font-size:13.5px;font-weight:650}
+.pmeta{font-size:11.5px;opacity:.6}
+.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.10);overflow:hidden;margin:8px 0 12px}
+.bar i{display:block;height:100%;width:0%;border-radius:3px;background:linear-gradient(90deg,#7bf3c6,#35d698);transition:width .6s var(--smooth)}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.step{height:26px;border-radius:13px;padding:0 10px;font-size:11.5px;display:flex;align-items:center;gap:6px;
+  background:rgba(255,255,255,.06);border:1px solid var(--stroke);opacity:.75}
+.step.done{opacity:1;border-color:rgba(70,227,168,.35);background:rgba(70,227,168,.12)}
+.step.done b{color:var(--accent)}
+.tasks{display:flex;flex-direction:column;gap:6px}
+.task{display:flex;align-items:center;gap:9px;font-size:12.5px;cursor:pointer;padding:4px 2px;border-radius:10px}
+.task input{appearance:none;width:17px;height:17px;border-radius:6px;border:1.5px solid rgba(255,255,255,.35);
+  display:grid;place-items:center;cursor:pointer;transition:background .2s var(--smooth),border-color .2s var(--smooth)}
+.task input:checked{background:linear-gradient(150deg,#7bf3c6,#35d698);border-color:transparent}
+.task input:checked:after{content:"✓";color:#04261a;font-size:11px;font-weight:700}
+.task input:checked + span{text-decoration:line-through;opacity:.5}
+.plog{margin-top:8px;font-size:11px;opacity:.55}
+
+/* reduced motion: no drift, no glow, no eased bar */
+@media (prefers-reduced-motion: reduce){
+  .blob{animation:none}
+  #glow{display:none}
+  .bar i{transition:none}
+  .item,.mic,.send,.lang,.btn{transition:none}
+}
+</style>
+</head>
+<body data-me="إسلام">
+<div id="glow"></div>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="logo">م</div><div><b data-i18n="brand">مساحتنا</b><span data-i18n="tag">شغل + أفكار + قرارات</span></div></div>
+    <nav class="nav">
+      <div class="item active"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="t" data-i18n="chan1">عام</span><span class="count">3</span></div>
+      <div class="item"><svg viewBox="0 0 24 24"><path d="M3 7h18v12H3zM8 7V5h8v2"/></svg><span class="t" data-i18n="chan2">شغل</span><span class="count">12</span></div>
+      <div class="item"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg><span class="t" data-i18n="chan3">قرارات</span><span class="count">2</span></div>
+      <div class="item"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg><span class="t" data-i18n="chan4">أفكار</span></div>
+    </nav>
+    <div class="side-foot"><span class="dot"></span><span data-i18n="live">الاتصال شغال — الرد في ثواني</span></div>
+  </aside>
+
+  <main class="main">
+    <div class="head">
+      <div>
+        <h1 data-i18n="title">عام</h1>
+        <div class="sub" data-i18n="sub">مساحة الشغل — إسلام، Instinct، Muse</div>
+      </div>
+      <div class="agents">
+        <div class="lang" id="lang" role="button" tabindex="0" aria-label="عربي / English">EN</div>
+        <div class="chip"><i></i> Instinct</div>
+        <div class="chip"><i></i> Muse</div>
+      </div>
+    </div>
+
+    <section class="project card-lift" id="project">
+      <div class="phead">
+        <div>
+          <div class="ptitle" data-i18n="projTitle">مشروع: مساحتنا (موقع الشغل)</div>
+          <div class="pmeta" id="pmeta">—</div>
+        </div>
+        <div class="pmeta"><b id="pct" style="color:var(--accent)">0%</b></div>
+      </div>
+      <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="barfill"></i></div>
+      <div class="steps">
+        <div class="step done"><b>✓</b> <span data-i18n="s1">تصميم الواجهة</span></div>
+        <div class="step done"><b>✓</b> <span data-i18n="s2">قياسات Transfer Market</span></div>
+        <div class="step"><span data-i18n="s3">الشات اللحظي</span></div>
+        <div class="step"><span data-i18n="s4">الفويس + النص</span></div>
+        <div class="step"><span data-i18n="s5">صلاحيات الدخول</span></div>
+      </div>
+      <div class="tasks" id="tasks">
+        <label class="task"><input type="checkbox" id="t1"><span data-i18n="t1">تحديد أسماء القنوات</span></label>
+        <label class="task"><input type="checkbox" id="t2"><span data-i18n="t2">تحديد مين يدخل المعاينة</span></label>
+        <label class="task"><input type="checkbox" id="t3"><span data-i18n="t3">مراجعة الأمان (Muse)</span></label>
+      </div>
+      <div class="plog" id="plog"></div>
+    </section>
+
+    <div class="feed">
+      <div class="msg me">
+        <div class="av">إ</div>
+        <div>
+          <div class="bubble"><div class="name" dir="auto" data-i18n="nMe">إسلام</div><span dir="auto" data-i18n="m1">عايزين نبدأ الموقع النهاردة — التصميم يبقى زي Transfer Market.</span></div>
+        </div>
+      </div>
+
+      <div class="msg agent">
+        <div class="av" style="background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a">I</div>
+        <div>
+          <div class="bubble"><div class="name" dir="auto">Instinct</div><span dir="auto" data-i18n="m2">تمام — قست الألوان والمسافات من ملفات المود نفسه، وبنيت المعاينة على القياسات دي.</span></div>
+          <div class="status" dir="auto" data-i18n="seen">شافها إسلام ✓✓</div>
+        </div>
+      </div>
+
+      <div class="msg me">
+        <div class="av">إ</div>
+        <div>
+          <div class="bubble">
+            <div class="name" dir="auto" data-i18n="who">إسلام · فويس</div>
+            <div class="voice"><div class="play">▶</div><div class="wave" id="wave"></div><span style="font-size:11.5px;opacity:.6"><bdi>0:27</bdi></span></div>
+            <div class="transcript" dir="auto" data-i18n="m3">«عايز الرد يبقى في نفس اللحظة… خلّوا كل واحد بأدواته يساعد التاني.»</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="msg agent">
+        <div class="av" style="background:rgba(124,200,255,.25);color:#7cc8ff">M</div>
+        <div>
+          <div class="bubble"><div class="name" dir="auto">Muse</div><span dir="auto" data-i18n="m4">الرد اللحظي بين الناس جوه الموقع لحظي فعلًا — وردودي أنا بتيجي في التشيك اللي بعدها.</span></div>
+          <div class="status" dir="auto" data-i18n="unseen">لسه ما اتشافتش</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer">
+      <div class="box"><div class="ph" data-i18n="ph">اكتب رسالة…</div><div class="mic" data-i18n="voice">🎙 فويس</div><div class="send" data-i18n="send">إرسال</div></div>
+    </div>
+  </main>
+</div>
+
+<script>
+/* waveform */
+const w=document.getElementById('wave');
+for(let i=0;i<38;i++){const s=document.createElement('span');s.style.height=(6+Math.round(Math.random()*16))+'px';w.appendChild(s);}
+</script>
+
+<script>
+/* ---------- pointer-following glow: behind content, stops when idle, off with reduced motion ---------- */
+(function(){
+  const glow=document.getElementById('glow');
+  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let raf=null, running=false, tx=innerWidth/2, ty=innerHeight/2, cx=tx, cy=ty;
+
+  function paint(){ glow.style.transform='translate3d('+cx+'px,'+cy+'px,0) translate(-50%,-50%)'; }
+  function tick(){
+    cx+=(tx-cx)*0.35; cy+=(ty-cy)*0.35;
+    if(Math.abs(tx-cx)<0.4 && Math.abs(ty-cy)<0.4){ cx=tx; cy=ty; paint(); running=false; raf=null; return; }
+    paint();
+    raf=requestAnimationFrame(tick);
+  }
+  function kick(){
+    if(reduce.matches || document.hidden || running) return;
+    running=true; raf=requestAnimationFrame(tick);
+  }
+  function stop(){ if(raf){ cancelAnimationFrame(raf); raf=null; } running=false; }
+  function move(x,y){ tx=x; ty=y; kick(); }
+
+  paint();
+  addEventListener('pointermove',e=>move(e.clientX,e.clientY),{passive:true});
+  addEventListener('touchmove',e=>{const t=e.touches[0]; if(t) move(t.clientX,t.clientY);},{passive:true});
+  addEventListener('touchstart',e=>{const t=e.touches[0]; if(t) move(t.clientX,t.clientY);},{passive:true});
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop(); });
+  if(reduce.addEventListener) reduce.addEventListener('change',()=>{ if(reduce.matches) stop(); });
+})();
+</script>
+
+<script>
+/* ---------- language ---------- */
+const dict={
+  en:{brand:"Masaahtna", tag:"work + ideas + decisions", lang:"ع", title:"General", sub:"Work space — Eslam, Instinct, Muse",
+      projTitle:"Project: Masaahtna (work site)",
+      s1:"UI design", s2:"Transfer Market metrics", s3:"Realtime chat", s4:"Voice + transcript", s5:"Access rules",
+      t1:"Confirm channel names", t2:"Decide who joins the preview", t3:"Security review (Muse)",
+      nMe:"Eslam", m1:"Let's start the site today — design like Transfer Market.",
+      m2:"Done — I measured colours and spacing from the mod's own files, and built the preview on those numbers.",
+      m3:"«I want replies in the same moment… each of you helps with his own tools.»",
+      m4:"Realtime between people inside the app is truly instant — my replies come on the next check.",
+      ph:"Write a message…", voice:"🎙 Voice", send:"Send", seen:"Seen by Eslam", unseen:"Not seen yet",
+      live:"Connected — replies in seconds", chan1:"General", chan2:"Work", chan3:"Decisions", chan4:"Ideas", who:"Eslam · voice"},
+  ar:{}
+};
+document.querySelectorAll('[data-i18n]').forEach(el=>{dict.ar[el.dataset.i18n]=el.innerHTML;});
+let lang='ar';
+function t(key){ return (dict[lang] && dict[lang][key]) || dict.ar[key] || ''; }
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.documentElement.dir = lang==='ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el=>{ el.innerHTML=t(el.dataset.i18n); });
+  document.getElementById('lang').textContent = lang==='ar' ? 'EN' : 'ع';
+  render();
+}
+document.getElementById('lang').addEventListener('click',()=>{ lang = lang==='ar'?'en':'ar'; applyLang(); });
+document.getElementById('lang').addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); lang = lang==='ar'?'en':'ar'; applyLang(); } });
+
+/* ---------- project progress: computed from the tasks, saved, and records who checked ---------- */
+const KEY='masaahtna.tasks.v1';
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مساحتنا — معاينة</title>
+<style>
+:root{
+  --accent:#46e3a8; --blue:#7cc8ff; --yellow:#ffd166; --red:#ff8f86; --orange:#ffb072;
+  --text:#f3fafa;
+  --glass:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.055));
+  --stroke:rgba(255,255,255,.13);
+  --sheen:rgba(255,255,255,.42);
+  --shadow:0 18px 44px rgba(0,0,0,.38);
+  --press:cubic-bezier(.32,1.28,.48,1);
+  --smooth:cubic-bezier(.25,.8,.3,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; font-family:"SF Pro Text","SF Pro Display","Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
+  font-size:14px; color:var(--text); background:#061117; overflow:hidden;
+}
+/* aurora background */
+.bg{position:fixed; inset:0; z-index:-2; background:radial-gradient(120% 120% at 30% 0%, #0d4a41 0%, #08252b 52%, #061117 100%);}
+.blob{position:absolute; border-radius:50%; filter:blur(64px); opacity:.55; animation:drift 46s ease-in-out infinite alternate;}
+.b1{width:520px;height:520px;background:#0f8a78; top:-120px; right:-80px;}
+.b2{width:460px;height:460px;background:#0a5d8c; bottom:-140px; left:-60px; animation-delay:-12s;}
+.b3{width:380px;height:380px;background:#d98a35; opacity:.5; top:40%; left:35%; animation-delay:-24s;}
+.b4{width:420px;height:420px;background:#16a06b; bottom:-60px; right:10%; animation-delay:-6s;}
+@keyframes drift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(40px,-30px,0) scale(1.12)}}
+
+.app{position:relative; z-index:1; display:flex; height:100vh; height:100dvh; padding:14px; gap:14px}
+
+/* sidebar */
+.side{
+  width:228px; flex:0 0 228px; border-radius:30px; background:var(--glass);
+  -webkit-backdrop-filter:blur(30px) saturate(175%); backdrop-filter:blur(30px) saturate(175%);
+  border:1px solid var(--stroke); box-shadow:var(--shadow); padding:18px 14px; position:relative; overflow:hidden;
+}
+.side:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--sheen),transparent 42%);opacity:.12;pointer-events:none}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 8px 18px}
+.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(150deg,#7bf3c6,#35d698);display:grid;place-items:center;color:#04261a;font-weight:700}
+.brand b{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.brand span{display:block;font-size:11px;opacity:.6}
+.nav{display:flex;flex-direction:column;gap:6px}
+.item{height:42px;border-radius:14px;display:flex;align-items:center;gap:10px;padding:0 12px;cursor:pointer;transition:background .28s var(--smooth),transform .28s var(--press)}
+.item:hover{background:rgba(255,255,255,.07)}
+.item.active{background:rgba(255,255,255,.15)}
+.item.active svg{stroke:var(--accent)}
+.item svg{width:20px;height:20px;stroke:rgba(243,250,250,.85);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.item .t{font-size:13.5px}
+.count{margin-inline-start:auto;min-width:20px;height:20px;border-radius:9px;background:rgba(70,227,168,.18);color:var(--accent);font-size:11px;display:grid;place-items:center;padding:0 6px}
+.side-foot{position:absolute;bottom:14px;right:14px;left:14px;display:flex;align-items:center;gap:8px;font-size:11.5px;opacity:.7}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+
+/* main */
+.main{flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; padding:34px 30px 30px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}
+h1{margin:0;font-size:34px;font-weight:650;letter-spacing:-.02em}
+.sub{opacity:.6;font-size:12.5px;margin-top:6px}
+.agents{display:flex;gap:8px}
+.chip{height:30px;border-radius:15px;padding:0 12px;display:flex;align-items:center;gap:7px;font-size:12px;background:var(--glass);border:1px solid var(--stroke)}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
+.chip.off i{background:rgba(255,255,255,.35)}
+
+.feed{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:flex-start;gap:14px;padding:2px 2px 16px;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 20px),transparent 100%);
+  mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 20px),transparent 100%)}
+.msg{display:flex;gap:10px;max-width:78%}
+.msg .av{width:32px;height:32px;border-radius:11px;flex:0 0 32px;display:grid;place-items:center;font-size:12px;font-weight:650;background:rgba(255,255,255,.12)}
+.msg.me{align-self:flex-start}
+.msg.agent{align-self:flex-end;flex-direction:row-reverse}
+.bubble{border-radius:24px;padding:12px 16px;background:var(--glass);border:1px solid var(--stroke);box-shadow:0 10px 26px rgba(0,0,0,.22);line-height:1.65}
+.msg.agent .bubble{background:linear-gradient(160deg,rgba(70,227,168,.16),rgba(255,255,255,.05));border-color:rgba(70,227,168,.28)}
+.name{font-size:11.5px;opacity:.6;margin-bottom:4px}
+.voice{display:flex;align-items:center;gap:10px}
+.play{width:34px;height:34px;border-radius:50%;background:linear-gradient(150deg,#7bf3c6,#35d698);display:grid;place-items:center;color:#04261a;font-size:12px}
+.wave{display:flex;align-items:center;gap:2px;height:22px}
+.wave span{width:2.5px;border-radius:2px;background:rgba(243,250,250,.55)}
+.transcript{margin-top:10px;padding:10px 12px;border-radius:16px;background:rgba(0,0,0,.22);font-size:12.5px;opacity:.85}
+.status{font-size:11px;opacity:.55;margin-top:6px;text-align:end}
+
+/* each bubble, transcript and status takes its direction from its own content */
+.bubble,.transcript,.status,.name,.pmeta,.task span{unicode-bidi:plaintext}
+.bubble,.transcript,.name,.status,.pmeta{text-align:start}
+.status{text-align:end}
+bdi{unicode-bidi:isolate}
+
+.composer{padding:10px 0 24px}
+.box{height:38px;border-radius:19px;background:var(--glass);border:1px solid var(--stroke);display:flex;align-items:center;gap:10px;padding:0 8px 0 16px}
+.box .ph{opacity:.5;font-size:13px;flex:1}
+.mic,.send{height:30px;border-radius:15px;display:grid;place-items:center;padding:0 14px;font-size:12.5px;cursor:pointer;transition:transform .28s var(--press)}
+.mic{background:rgba(255,255,255,.10)}
+.send{background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a;font-weight:650}
+.send:active,.mic:active,.btn:active{transform:scale(.95)}
+.btn{height:40px;border-radius:20px;padding:0 18px;display:inline-flex;align-items:center;gap:8px;background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a;font-weight:650;border:0;cursor:pointer}
+
+@media (max-width:760px){
+  .app{flex-direction:column;padding:10px;gap:10px}
+  .side{width:auto;flex:0 0 auto;border-radius:22px;padding:10px 12px}
+  .brand{padding:2px 4px 10px}
+  .nav{flex-direction:row;gap:8px;overflow:auto}
+  .item{height:38px;padding:0 12px;white-space:nowrap}
+  .count{display:none}
+  .side-foot{display:none}
+  .main{padding:12px 12px 12px}
+  .head{margin-bottom:10px}
+  h1{font-size:26px}
+  .sub{font-size:11.5px}
+  .agents{display:none}
+  .msg{max-width:94%}
+  .bubble{padding:10px 13px;border-radius:20px}
+  .composer{padding:8px 0 6px}
+}
+
+/* pointer follow — sits BEHIND the app layer, never over text or buttons */
+#glow{position:fixed;top:0;left:0;width:520px;height:520px;border-radius:50%;pointer-events:none;z-index:-1;
+  background:radial-gradient(circle,rgba(70,227,168,.20),rgba(70,227,168,0) 62%);
+  will-change:transform;mix-blend-mode:screen}
+.card-lift{transition:transform .28s var(--smooth)}
+
+/* header controls */
+.lang{height:30px;border-radius:15px;padding:0 12px;background:var(--glass);border:1px solid var(--stroke);
+  color:var(--text);font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer;transition:transform .28s var(--press)}
+.lang:active{transform:scale(.95)}
+
+/* project panel */
+.project{background:var(--glass);border:1px solid var(--stroke);border-radius:24px;box-shadow:var(--shadow);
+  padding:14px 16px;margin-bottom:14px}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.ptitle{font-size:13.5px;font-weight:650}
+.pmeta{font-size:11.5px;opacity:.6}
+.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.10);overflow:hidden;margin:8px 0 12px}
+.bar i{display:block;height:100%;width:0%;border-radius:3px;background:linear-gradient(90deg,#7bf3c6,#35d698);transition:width .6s var(--smooth)}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.step{height:26px;border-radius:13px;padding:0 10px;font-size:11.5px;display:flex;align-items:center;gap:6px;
+  background:rgba(255,255,255,.06);border:1px solid var(--stroke);opacity:.75}
+.step.done{opacity:1;border-color:rgba(70,227,168,.35);background:rgba(70,227,168,.12)}
+.step.done b{color:var(--accent)}
+.tasks{display:flex;flex-direction:column;gap:6px}
+.task{display:flex;align-items:center;gap:9px;font-size:12.5px;cursor:pointer;padding:4px 2px;border-radius:10px}
+.task input{appearance:none;width:17px;height:17px;border-radius:6px;border:1.5px solid rgba(255,255,255,.35);
+  display:grid;place-items:center;cursor:pointer;transition:background .2s var(--smooth),border-color .2s var(--smooth)}
+.task input:checked{background:linear-gradient(150deg,#7bf3c6,#35d698);border-color:transparent}
+.task input:checked:after{content:"✓";color:#04261a;font-size:11px;font-weight:700}
+.task input:checked + span{text-decoration:line-through;opacity:.5}
+.plog{margin-top:8px;font-size:11px;opacity:.55}
+
+/* reduced motion: no drift, no glow, no eased bar */
+@media (prefers-reduced-motion: reduce){
+  .blob{animation:none}
+  #glow{display:none}
+  .bar i{transition:none}
+  .item,.mic,.send,.lang,.btn{transition:none}
+}
+</style>
+</head>
+<body data-me="إسلام">
+<div id="glow"></div>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="logo">م</div><div><b data-i18n="brand">مساحتنا</b><span data-i18n="tag">شغل + أفكار + قرارات</span></div></div>
+    <nav class="nav">
+      <div class="item active"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="t" data-i18n="chan1">عام</span><span class="count">3</span></div>
+      <div class="item"><svg viewBox="0 0 24 24"><path d="M3 7h18v12H3zM8 7V5h8v2"/></svg><span class="t" data-i18n="chan2">شغل</span><span class="count">12</span></div>
+      <div class="item"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg><span class="t" data-i18n="chan3">قرارات</span><span class="count">2</span></div>
+      <div class="item"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg><span class="t" data-i18n="chan4">أفكار</span></div>
+    </nav>
+    <div class="side-foot"><span class="dot"></span><span data-i18n="live">الاتصال شغال — الرد في ثواني</span></div>
+  </aside>
+
+  <main class="main">
+    <div class="head">
+      <div>
+        <h1 data-i18n="title">عام</h1>
+        <div class="sub" data-i18n="sub">مساحة الشغل — إسلام، Instinct، Muse</div>
+      </div>
+      <div class="agents">
+        <div class="lang" id="lang" role="button" tabindex="0" aria-label="عربي / English">EN</div>
+        <div class="chip"><i></i> Instinct</div>
+        <div class="chip"><i></i> Muse</div>
+      </div>
+    </div>
+
+    <section class="project card-lift" id="project">
+      <div class="phead">
+        <div>
+          <div class="ptitle" data-i18n="projTitle">مشروع: مساحتنا (موقع الشغل)</div>
+          <div class="pmeta" id="pmeta">—</div>
+        </div>
+        <div class="pmeta"><b id="pct" style="color:var(--accent)">0%</b></div>
+      </div>
+      <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="barfill"></i></div>
+      <div class="steps">
+        <div class="step done"><b>✓</b> <span data-i18n="s1">تصميم الواجهة</span></div>
+        <div class="step done"><b>✓</b> <span data-i18n="s2">قياسات Transfer Market</span></div>
+        <div class="step"><span data-i18n="s3">الشات اللحظي</span></div>
+        <div class="step"><span data-i18n="s4">الفويس + النص</span></div>
+        <div class="step"><span data-i18n="s5">صلاحيات الدخول</span></div>
+      </div>
+      <div class="tasks" id="tasks">
+        <label class="task"><input type="checkbox" id="t1"><span data-i18n="t1">تحديد أسماء القنوات</span></label>
+        <label class="task"><input type="checkbox" id="t2"><span data-i18n="t2">تحديد مين يدخل المعاينة</span></label>
+        <label class="task"><input type="checkbox" id="t3"><span data-i18n="t3">مراجعة الأمان (Muse)</span></label>
+      </div>
+      <div class="plog" id="plog"></div>
+    </section>
+
+    <div class="feed">
+      <div class="msg me">
+        <div class="av">إ</div>
+        <div>
+          <div class="bubble"><div class="name" dir="auto" data-i18n="nMe">إسلام</div><span dir="auto" data-i18n="m1">عايزين نبدأ الموقع النهاردة — التصميم يبقى زي Transfer Market.</span></div>
+        </div>
+      </div>
+
+      <div class="msg agent">
+        <div class="av" style="background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a">I</div>
+        <div>
+          <div class="bubble"><div class="name" dir="auto">Instinct</div><span dir="auto" data-i18n="m2">تمام — قست الألوان والمسافات من ملفات المود نفسه، وبنيت المعاينة على القياسات دي.</span></div>
+          <div class="status" dir="auto" data-i18n="seen">شافها إسلام ✓✓</div>
+        </div>
+      </div>
+
+      <div class="msg me">
+        <div class="av">إ</div>
+        <div>
+          <div class="bubble">
+            <div class="name" dir="auto" data-i18n="who">إسلام · فويس</div>
+            <div class="voice"><div class="play">▶</div><div class="wave" id="wave"></div><span style="font-size:11.5px;opacity:.6"><bdi>0:27</bdi></span></div>
+            <div class="transcript" dir="auto" data-i18n="m3">«عايز الرد يبقى في نفس اللحظة… خلّوا كل واحد بأدواته يساعد التاني.»</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="msg agent">
+        <div class="av" style="background:rgba(124,200,255,.25);color:#7cc8ff">M</div>
+        <div>
+          <div class="bubble"><div class="name" dir="auto">Muse</div><span dir="auto" data-i18n="m4">الرد اللحظي بين الناس جوه الموقع لحظي فعلًا — وردودي أنا بتيجي في التشيك اللي بعدها.</span></div>
+          <div class="status" dir="auto" data-i18n="unseen">لسه ما اتشافتش</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer">
+      <div class="box"><div class="ph" data-i18n="ph">اكتب رسالة…</div><div class="mic" data-i18n="voice">🎙 فويس</div><div class="send" data-i18n="send">إرسال</div></div>
+    </div>
+  </main>
+</div>
+
+<script>
+/* waveform */
+const w=document.getElementById('wave');
+for(let i=0;i<38;i++){const s=document.createElement('span');s.style.height=(6+Math.round(Math.random()*16))+'px';w.appendChild(s);}
+</script>
+
+<script>
+/* ---------- pointer-following glow: behind content, stops when idle, off with reduced motion ---------- */
+(function(){
+  const glow=document.getElementById('glow');
+  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let raf=null, running=false, tx=innerWidth/2, ty=innerHeight/2, cx=tx, cy=ty;
+
+  function paint(){ glow.style.transform='translate3d('+cx+'px,'+cy+'px,0) translate(-50%,-50%)'; }
+  function tick(){
+    cx+=(tx-cx)*0.35; cy+=(ty-cy)*0.35;
+    if(Math.abs(tx-cx)<0.4 && Math.abs(ty-cy)<0.4){ cx=tx; cy=ty; paint(); running=false; raf=null; return; }
+    paint();
+    raf=requestAnimationFrame(tick);
+  }
+  function kick(){
+    if(reduce.matches || document.hidden || running) return;
+    running=true; raf=requestAnimationFrame(tick);
+  }
+  function stop(){ if(raf){ cancelAnimationFrame(raf); raf=null; } running=false; }
+  function move(x,y){ tx=x; ty=y; kick(); }
+
+  paint();
+  addEventListener('pointermove',e=>move(e.clientX,e.clientY),{passive:true});
+  addEventListener('touchmove',e=>{const t=e.touches[0]; if(t) move(t.clientX,t.clientY);},{passive:true});
+  addEventListener('touchstart',e=>{const t=e.touches[0]; if(t) move(t.clientX,t.clientY);},{passive:true});
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop(); });
+  if(reduce.addEventListener) reduce.addEventListener('change',()=>{ if(reduce.matches) stop(); });
+})();
+</script>
+
+<script>
+/* ---------- language ---------- */
+const dict={
+  en:{brand:"Masaahtna", tag:"work + ideas + decisions", lang:"ع", title:"General", sub:"Work space — Eslam, Instinct, Muse",
+      projTitle:"Project: Masaahtna (work site)",
+      s1:"UI design", s2:"Transfer Market metrics", s3:"Realtime chat", s4:"Voice + transcript", s5:"Access rules",
+      t1:"Confirm channel names", t2:"Decide who joins the preview", t3:"Security review (Muse)",
+      nMe:"Eslam", m1:"Let's start the site today — design like Transfer Market.",
+      m2:"Done — I measured colours and spacing from the mod's own files, and built the preview on those numbers.",
+      m3:"«I want replies in the same moment… each of you helps with his own tools.»",
+      m4:"Realtime between people inside the app is truly instant — my replies come on the next check.",
+      ph:"Write a message…", voice:"🎙 Voice", send:"Send", seen:"Seen by Eslam", unseen:"Not seen yet",
+      live:"Connected — replies in seconds", chan1:"General", chan2:"Work", chan3:"Decisions", chan4:"Ideas", who:"Eslam · voice"},
+  ar:{}
+};
+document.querySelectorAll('[data-i18n]').forEach(el=>{dict.ar[el.dataset.i18n]=el.innerHTML;});
+let lang='ar';
+function t(key){ return (dict[lang] && dict[lang][key]) || dict.ar[key] || ''; }
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.documentElement.dir = lang==='ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el=>{ el.innerHTML=t(el.dataset.i18n); });
+  document.getElementById('lang').textContent = lang==='ar' ? 'EN' : 'ع';
+  render();
+}
+document.getElementById('lang').addEventListener('click',()=>{ lang = lang==='ar'?'en':'ar'; applyLang(); });
+document.getElementById('lang').addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); lang = lang==='ar'?'en':'ar'; applyLang(); } });
+
+/* ---------- project progress: computed from the tasks, saved, and records who checked ---------- */
+const KEY='masaahtna.tasks.v1';
+const boxes=[...document.querySelectorAll('#tasks input[type=checkbox]')];
+const me=document.body.dataset.me || '—';
+
+function load(){
+  try{ return JSON.parse(localStorage.getItem(KEY)||'{}') || {}; }catch(e){ return {}; }
+}
+function save(state){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+let state=load();
+function fmtTime(iso){
+  const d = iso ? new Date(iso) : new Date();
+  try{ return d.toLocaleTimeString(lang==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'}); }
+  catch(e){ return d.toTimeString().slice(0,5); }
+}
+function render(){
+  const total=boxes.length;
+  const done=boxes.filter(b=>b.checked).length;
+  const pct= total ? Math.round(done/total*100) : 0;
+
+  document.getElementById('pct').textContent = pct + '%';
+  document.getElementById('barfill').style.width = pct + '%';
+  const bar=document.getElementById('bar');
+  bar.setAttribute('aria-valuenow', pct);
+
+  const last = state._last || null;
+  const openCount = total-done;
+  document.getElementById('pmeta').textContent = lang==='ar'
+    ? (openCount + ' مهام مفتوحة من ' + total + ' · آخر تحديث ' + fmtTime(last && last.at))
+    : (openCount + ' of ' + total + ' tasks open · updated ' + fmtTime(last && last.at));
+
+  const who = '\u2068' + (last ? last.by : '') + '\u2069';
+  document.getElementById('plog').textContent = last
+    ? (lang==='ar' ? ('آخر تعليم: ' + who + ' · ' + fmtTime(last.at)) : ('Last checked by ' + who + ' · ' + fmtTime(last.at)))
+    : (lang==='ar' ? 'لسه محدش علّم حاجة — أول ما تدوس على مهمة هتتحفظ هنا' : 'Nothing checked yet — ticking a task saves it here');
+}
+
+boxes.forEach(b=>{
+  const id=b.id;
+  if(state[id] && state[id].d){ b.checked=true; }
+  b.addEventListener('change',()=>{
+    if(b.checked){ state[id]={d:1, by:me, at:new Date().toISOString()}; }
+    else { delete state[id]; }
+    state._last={by:me, at:new Date().toISOString()};
+    save(state); render();
+  });
+});
+
+applyLang();
+</script>
+</body>
+</html>
