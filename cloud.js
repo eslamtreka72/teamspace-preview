@@ -13,7 +13,8 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v35";
+var BUILD="v36";
+var BUILD_ID="b36-2215";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -89,6 +90,7 @@ function buildAuthUI(){
     '<button class="auth-link" id="authForgot" type="button">نسيت كلمة المرور؟</button>'+
     '<div class="auth-switch"><span id="authSwitchText">مالكش حساب؟</span> <button id="authSwitch" type="button">اعمل حساب جديد</button></div>'+
     '<button class="auth-skip" id="authSkip" type="button">المتابعة بدون حساب (وضع تجريبي)</button>'+
+    '<p class="auth-note build-line" id="authBuild">'+L("الإصدار ","Build ")+BUILD+' · '+BUILD_ID+'</p>'+
     '<p class="auth-note" id="authNote">الباسورد مش بيتحفظ في الصفحة ولا بيتبعت لحد — فايربيز بس اللي بيشوفه.</p>';
   wrap.appendChild(card);document.body.appendChild(wrap);
   wrap.addEventListener("click",function(e){if(e.target===wrap)closeAuth();});
@@ -198,6 +200,17 @@ function submitAuth(){
   p.then(function(){authBusy=false;$("authSubmit").disabled=false;closeAuth();})
    .catch(function(err){authBusy=false;$("authSubmit").disabled=false;setAuthError(errText(err));});
 }
+function buildPill(){
+  var pill=document.getElementById("buildPill");
+  if(!pill){
+    pill=el("span","build-pill");pill.id="buildPill";
+    pill.textContent=BUILD;
+    pill.title=L("إصدار الصفحة ","Page build ")+BUILD+" · "+BUILD_ID;
+    var right=document.querySelector(".hright");
+    if(right)right.insertBefore(pill,right.firstChild);
+  }
+  return pill;
+}
 function accountChip(){
   var chip=$("accountChip");
   if(!chip){
@@ -237,7 +250,7 @@ function openAccountSheet(){
     '</div>'+
     '<p class="auth-note">'+L("ابعت المعرّف ده لميوز عشان يتحط في قواعد التيم.","Send this ID so it can be added to the team rules.")+'</p>'+
     '<p class="auth-note">'+L("الشات والأهداف بتتحفظ في تيم واحد ومشتركة مع الأعضاء التلاتة.","Chat and goals are stored once for the team and shared by all three members.")+'</p>'+
-    '<p class="auth-note build-line">'+L("الإصدار ","Build ")+BUILD+'</p>'+
+    '<p class="auth-note build-line" id="sheetBuild">'+L("الإصدار ","Build ")+BUILD+' · '+BUILD_ID+'</p>'+
     '<p class="auth-note" id="accountStatus"></p>'+
     '<div class="pw-box">'+
       '<div class="pw-title">'+L("تغيير كلمة المرور","Change password")+'</div>'+
@@ -418,12 +431,15 @@ function sendMessageCloud(text){
   });
 }
 function fmtClock(v){
-  var t=tsOf(v);if(!t)return "";
+  var t=tsOf(v);if(!t)return L("الآن","now");
   try{return new Date(t).toLocaleTimeString(lang==="ar"?"ar-EG":"en-GB",{hour:"2-digit",minute:"2-digit"});}catch(e){return "";}
 }
 function feedSignature(){
   var list=cloudMsgs[current.id]||[];
-  return list.map(function(m){return (m.id||"")+"|"+(m.text||"").length+"|"+((m.attachment&&m.attachment.fileId)||"");}).join(",");
+  return list.map(function(m){
+    var ts=m.createdAt?(m.createdAt.seconds||m.createdAt):"";
+    return (m.id||"")+"|"+(m.text||"").length+"|"+((m.attachment&&m.attachment.fileId)||"")+"|"+ts;
+  }).join(",");
 }
 function capturePlayback(){ return null; }
 function restorePlayback(){ /* playback lives in audioPool and survives re-renders */ }
@@ -955,7 +971,7 @@ function capInputs(){
   if(gi&&!gi.getAttribute("maxlength"))gi.setAttribute("maxlength","500");
 }
 async function boot(){
-  buildAuthUI();accountChip();addAttachButton();hooks();capInputs();paintComposer();paintBadges();injectEyeCSS();addEyeToggles(document);
+  buildAuthUI();accountChip();buildPill();addAttachButton();hooks();capInputs();paintComposer();paintBadges();injectEyeCSS();addEyeToggles(document);
   try{
     if(!window.firebase){
       await loadScript(SDK+"firebase-app-compat.js");

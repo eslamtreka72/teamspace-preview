@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v35 -->
+<!-- build v36 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -432,6 +432,10 @@ input,textarea,select,[contenteditable="true"],.rename-input{-webkit-user-select
     }
   }
 }
+  .build-pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:11px;
+    font-size:11px;letter-spacing:.3px;color:#9fe8c9;background:rgba(91,227,176,.14);
+    border:1px solid rgba(91,227,176,.35);direction:ltr}
+  .build-line{opacity:.85;font-size:11px;direction:ltr;text-align:center}
 </style>
 </head>
 <body data-me="إسلام عز">
@@ -1421,7 +1425,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=35"></script>
+<script src="./cloud.js?v=36"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
