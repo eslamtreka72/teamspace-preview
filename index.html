@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v14 -->
+<!-- build v15 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -332,6 +332,59 @@ input,textarea,select,[contenteditable="true"],.rename-input{-webkit-user-select
 .task{display:flex;align-items:center;gap:9px}
 .bin-goal{display:flex;align-items:center;gap:8px}
 .bin-sub{font-size:11px;opacity:.6;margin-top:2px}
+/* ---------- v15: shared mode ---------- */
+.account-chip{height:32px;border-radius:16px;padding:0 12px;display:flex;align-items:center;gap:7px;font-size:12px;
+  background:var(--glass);border:1px solid var(--stroke);color:var(--text);font-family:inherit;cursor:pointer;transition:transform .22s var(--press)}
+.account-chip:active{transform:scale(.95)}
+.account-chip.on{border-color:rgba(70,227,168,.45);color:var(--accent)}
+.account-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.account-name{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cloud-pill{margin:-4px 0 10px;padding:7px 12px;border-radius:14px;font-size:11px;text-align:center;
+  background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.35);color:#ffd166}
+.cloud-pill[hidden]{display:none}
+.auth-wrap{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;
+  background:rgba(3,11,15,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:scrimIn .2s var(--smooth)}
+.auth-wrap[hidden]{display:none}
+.auth-card{width:min(400px,100%);border-radius:26px;padding:22px;
+  background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.07));
+  -webkit-backdrop-filter:blur(34px) saturate(185%);backdrop-filter:blur(34px) saturate(185%);
+  border:1px solid rgba(255,255,255,.2);box-shadow:0 26px 60px rgba(0,0,0,.5);animation:menuIn .22s var(--smooth)}
+.auth-logo{font-size:13px;font-weight:700;opacity:.85;margin-bottom:14px}
+.auth-logo b{background:linear-gradient(90deg,#B9A7FF,#6EE7F9 52%,#8FF5C8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.auth-card h2{margin:0 0 6px;font-size:21px;font-weight:650}
+.auth-sub{margin:0 0 16px;font-size:12.5px;line-height:1.6;opacity:.72}
+.auth-label{display:block;font-size:11.5px;opacity:.75;margin:0 0 6px}
+.auth-input{width:100%;height:42px;border-radius:14px;border:1px solid var(--stroke);background:rgba(0,0,0,.22);
+  color:var(--text);font:inherit;font-size:14px;padding:0 12px;outline:none;margin-bottom:12px}
+.auth-input:focus{border-color:rgba(70,227,168,.6);box-shadow:0 0 0 3px rgba(70,227,168,.12)}
+.auth-error{min-height:18px;font-size:12px;line-height:1.5;color:#ffb3b8;margin:2px 0 10px}
+.auth-submit{width:100%;height:44px;border-radius:15px;border:0;font:inherit;font-size:14px;font-weight:650;
+  background:linear-gradient(150deg,#7bf3c6,#35d698);color:#04261a;cursor:pointer}
+.auth-submit:disabled{opacity:.6}
+.auth-switch{text-align:center;font-size:12px;opacity:.85;margin:12px 0 4px}
+.auth-switch button{border:0;background:transparent;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline}
+.auth-skip{width:100%;height:38px;margin-top:8px;border-radius:14px;border:1px solid var(--stroke);
+  background:rgba(255,255,255,.06);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+.auth-note{margin:12px 0 0;font-size:10.5px;line-height:1.6;opacity:.55}
+.attach-btn{width:34px;padding:0;flex:0 0 34px}
+.pending-file{padding:8px 10px;position:relative}
+.pending-thumb{width:46px;height:46px;border-radius:12px;object-fit:cover;flex:0 0 46px}
+.pending-file-icon{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:rgba(255,255,255,.08);flex:0 0 46px}
+.pending-meta{flex:1;min-width:0}
+.pending-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pending-size{font-size:10.5px;opacity:.6;margin-top:2px}
+.pending-progress{position:absolute;left:10px;right:10px;bottom:4px;height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
+.pending-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7bf3c6,#35d698);transition:width .2s}
+.attach{margin-top:8px}
+.attach-file{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid var(--stroke)}
+.attach-icon{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.08);flex:0 0 30px}
+.attach-meta{flex:1;min-width:0}
+.attach-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.attach-size{font-size:10.5px;opacity:.6}
+.attach-dl{height:28px;border-radius:14px;padding:0 11px;border:1px solid rgba(70,227,168,.45);background:rgba(70,227,168,.14);color:var(--accent);font:inherit;font-size:11.5px;cursor:pointer;flex:0 0 auto}
+.attach-fail{font-size:11px;opacity:.7}
+.cloud-empty{opacity:.6;font-size:12.5px;text-align:center;padding:26px 10px}
+@media(max-width:760px){.account-chip{height:30px;font-size:11px;padding:0 10px}.auth-card{padding:18px}}
 </style>
 </head>
 <body data-me="إسلام عز">
@@ -728,7 +781,7 @@ const saveChatState=()=>{
 const me=document.body.dataset.me||'—';
 const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} };
 const removedIds=p=>Array.isArray(customState.removed[p.id])?customState.removed[p.id]:[];
-const allTasks=p=>{const extra=Array.isArray(customState.goals[p.id])?customState.goals[p.id]:[];const gone=removedIds(p);return [...(p.tasks||[]),...extra].filter(t=>!gone.includes(t.id));};
+let allTasks=p=>{const extra=Array.isArray(customState.goals[p.id])?customState.goals[p.id]:[];const gone=removedIds(p);return [...(p.tasks||[]),...extra].filter(t=>!gone.includes(t.id));};
 const projPct=p=>{ const t=allTasks(p).length; if(!t) return 0; const d=allTasks(p).filter(x=>state[x.id]&&state[x.id].d).length; return Math.round(d/t*100); };
 const projDone=p=>allTasks(p).filter(x=>state[x.id]&&state[x.id].d).length;
 function fmtTime(iso){ const d=iso?new Date(iso):new Date();
@@ -1183,6 +1236,7 @@ function renderProject(){
     }else{
       const tx=document.createElement('span');tx.setAttribute('dir','auto');tx.textContent=pick(m.text||{ar:'',en:''});b.appendChild(tx);
     }
+    if(m.attachment&&window.renderAttachmentInto)window.renderAttachmentInto(b,m.attachment);
     holder.appendChild(b);
     if(m.status){const st=document.createElement('div');st.className='status';st.setAttribute('dir','auto');st.textContent=pick(m.status);holder.appendChild(st);}
     wrap.append(av,holder);feed.appendChild(wrap);
@@ -1236,7 +1290,7 @@ document.getElementById('lang').addEventListener('click',toggleLanguage);
 document.getElementById('lang').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleLanguage();}});
 document.getElementById('back').addEventListener('click',()=>{if(recording)stopRecording();goBack();});
 document.getElementById('panelToggle').addEventListener('click',()=>setGoalsOpen(!goalsOpen));
-document.getElementById('goalAdd').addEventListener('click',addGoal);
+document.getElementById('goalAdd').addEventListener('click',()=>addGoal());
 document.getElementById('goalInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addGoal();}});
 document.getElementById('startRecording').addEventListener('click',startRecording);
 document.getElementById('stopRecording').addEventListener('click',stopRecording);
@@ -1257,7 +1311,7 @@ function goToSection(filter){
 }
 document.querySelectorAll('#nav .item').forEach(it=>it.addEventListener('click',()=>goToSection(it.dataset.filter)));
 
-document.getElementById('sendMessage').addEventListener('click',sendChatMessage);
+document.getElementById('sendMessage').addEventListener('click',()=>sendChatMessage());
 document.getElementById('messageInput').addEventListener('keydown',event=>{
   if(event.key==='Enter'){
     event.preventDefault();
@@ -1288,6 +1342,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
+<script src="./cloud.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./'}).catch(() => {}));
