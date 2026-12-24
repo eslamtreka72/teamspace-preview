@@ -13,7 +13,8 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v26";
+var BUILD="v27";
+var recDeferred=false;
 var connState="checking";
 var connReason="";
 var MAX_FILE=2*1024*1024;
@@ -308,6 +309,7 @@ function bannerText(){
 function paintBanner(){
   var note=document.querySelector(".local-note");
   if(!note)return;
+  if(isRecording())return;
   note.textContent=bannerText();
   var warn=!!fbauth&&!!fbauth.currentUser&&connState!=="online";
   note.classList.toggle("banner-warn",warn);
@@ -328,6 +330,7 @@ function setConn(state,reason){
 }
 async function probeConn(){
   if(!db||!fbauth||!fbauth.currentUser){ setConn("local","no-user"); return; }
+  if(isRecording()){ diag("probe-deferred"); setTimeout(probeConn,4000); return; }
   setConn("checking");
   try{
     await db.doc(TEAM).get();
@@ -378,6 +381,8 @@ function watchProject(id){
   unsubMsgs=db.collection(TEAM+"/projects/"+id+"/messages").orderBy("createdAt","asc").limit(300)
     .onSnapshot(function(snap){
       cloudMsgs[id]=snap.docs.map(function(d){var v=d.data();v.id=d.id;return v;});
+      if(isRecording()){recDeferred=true;diag("snapshot-deferred");return;}
+      diag("snapshot-render");
       if(view==="proj"&&current&&current.id===id)renderProject();
     },function(err){loud(errText(err));});
   unsubGoals=db.collection(TEAM+"/projects/"+id+"/goals").orderBy("createdAt","asc")
@@ -385,6 +390,7 @@ function watchProject(id){
       var list=snap.docs.filter(function(d){return d.data().deleted!==true;}).map(function(d){var v=d.data();return {id:d.id,ar:v.text||"",en:v.text||"",done:!!v.done,cloud:true};});
       cloudGoals[id]=list;
       list.forEach(function(g){ if(g.done) state[g.id]={d:1,by:"cloud",at:new Date().toISOString()}; else delete state[g.id]; });
+      if(isRecording()){recDeferred=true;diag("goals-snapshot-deferred");return;}
       if(view==="proj"&&current&&current.id===id)renderProject();
     },function(err){loud(errText(err));});
 }
@@ -669,14 +675,40 @@ function hooks(){
     if(user&&current&&pendingClip){
       var clip=pendingClip;
       if(clip.blob&&clip.blob.size>MAX_FILE){loud(L("التسجيل أكبر من ٢ ميجا — سجّل مقطع أقصر","The recording is over 2 MB — record a shorter clip"));return;}
+      if(clip.sending)return;
+      clip.sending=true;
+      var host=document.getElementById("pendingClip");
+      var timeEl=host?host.querySelector(".ptime"):null;
+      var sendBtn=host?host.querySelector(".psend"):null;
+      var delBtn=host?host.querySelector(".pdel"):null;
+      var original=timeEl?timeEl.textContent:"";
+      if(sendBtn)sendBtn.disabled=true;
+      if(delBtn)delBtn.disabled=true;
+      diag("voice-upload-start",clip.blob.size);
       try{
-        var vref=await uploadAttachment({blob:clip.blob,name:"voice-"+Date.now().toString(36)+".webm",size:clip.blob.size,type:clip.mimeType||"audio/webm",isImage:false},null);
+        var vref=await uploadAttachment({blob:clip.blob,name:"voice-"+Date.now().toString(36)+".webm",size:clip.blob.size,type:clip.mimeType||"audio/webm",isImage:false},
+          function(p){ if(timeEl)timeEl.textContent=L("بيتبعت ","Sending ")+Math.round(p*100)+"%"; });
+        if(timeEl)timeEl.textContent=L("بيتحفظ…","Saving…");
         await db.collection(TEAM+"/projects/"+current.id+"/messages").add({text:"",authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:vref});
+        diag("voice-upload-done");
         clearPendingClip();
-      }catch(err){toastError(err);}
+      }catch(err){
+        clip.sending=false;
+        if(timeEl)timeEl.textContent=original;
+        if(sendBtn)sendBtn.disabled=false;
+        if(delBtn)delBtn.disabled=false;
+        diag("voice-upload-failed",(err&&err.code)||"");
+        toastError(err);
+      }
       return;
     }
     return _sendPendingClip();
+  };
+  var _setPendingClip=setPendingClip;
+  setPendingClip=function(clip){
+    _setPendingClip(clip);
+    diag("recording-finished",clip&&clip.blob?clip.blob.size:0);
+    if(recDeferred){recDeferred=false;if(view==="proj"&&current)renderProject();}
   };
   var _openProject=openProject;
   openProject=function(id){
@@ -715,10 +747,23 @@ function maybePromptAuth(){
   if(dismissed)return;
   openAuth("signin");
 }
+var diagLog=[];
+function diag(ev,extra){
+  try{
+    diagLog.push({t:Math.round(performance.now()),ev:ev,d:extra===undefined?null:extra,rec:isRecording()});
+    if(diagLog.length>80)diagLog.shift();
+  }catch(e){}
+}
+window.__tsDiag=function(){return diagLog.slice();};
+function isRecording(){
+  var bar=document.getElementById("recBar");
+  return !!(bar&&bar.classList.contains("on"));
+}
 function readyForWrites(){ return !user || (!!db && connState==="online"); }
 function paintComposer(){
   var send=document.getElementById("sendMessage");
   if(!send)return;
+  if(isRecording())return;
   var ok=readyForWrites();
   send.disabled=!ok;
   send.setAttribute("aria-disabled",ok?"false":"true");

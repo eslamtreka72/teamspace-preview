@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v26 -->
+<!-- build v27 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -858,14 +858,18 @@ function setWaveLevels(level){
 }
 function startWaveLoop(){
   const buffer=new Uint8Array(analyser.fftSize);
-  const tick=()=>{
+  let last=0;
+  const tick=(ts)=>{
+    waveRaf=requestAnimationFrame(tick);
+    if(document.hidden)return;
+    if(ts-last<33)return; // about 30 fps is plenty for a level meter and leaves the main thread to the encoder
+    last=ts;
     analyser.getByteTimeDomainData(buffer);
     let sum=0;
     for(let i=0;i<buffer.length;i++){const x=(buffer[i]-128)/128;sum+=x*x;}
     setWaveLevels(Math.min(1,Math.sqrt(sum/buffer.length)*3.2));
-    waveRaf=requestAnimationFrame(tick);
   };
-  tick();
+  waveRaf=requestAnimationFrame(tick);
 }
 function startFallbackWave(){
   const bars=document.getElementById('recWave').children;
@@ -908,20 +912,24 @@ async function startRecording(){
     let options={};
     if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/mp4'))options.mimeType='audio/mp4';
     else if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))options.mimeType='audio/webm;codecs=opus';
+    // Build the analyser graph first: creating an AudioContext after recorder.start()
+    // can glitch the first moment of the recording on phones.
+    let waveReady=false;
+    try{
+      const Ctx=window.AudioContext||window.webkitAudioContext;
+      if(!Ctx)throw new Error('no audio context');
+      audioCtx=new Ctx({latencyHint:'interactive'});
+      analyser=audioCtx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=0.6;
+      audioCtx.createMediaStreamSource(recordingStream).connect(analyser);
+      if(audioCtx.state==='suspended')await audioCtx.resume();
+      waveReady=true;
+    }catch(e){}
     recorder=new MediaRecorder(recordingStream,options);recordingChunks=[];recordingProjectId=current.id;recordingStartedAt=Date.now();recording=true;
     recorder.addEventListener('dataavailable',event=>{if(event.data&&event.data.size)recordingChunks.push(event.data);});
     recorder.addEventListener('stop',finishRecording,{once:true});recorder.start();
     buildWaveBars();setWaveLevels(0);setRecordingUI(true);updateRecordingLabel();
     recordingTimer=setInterval(updateRecordingLabel,250);
-    try{
-      const Ctx=window.AudioContext||window.webkitAudioContext;
-      if(!Ctx)throw new Error('no audio context');
-      audioCtx=new Ctx();
-      analyser=audioCtx.createAnalyser();analyser.fftSize=1024;
-      audioCtx.createMediaStreamSource(recordingStream).connect(analyser);
-      if(audioCtx.state==='suspended')await audioCtx.resume();
-      startWaveLoop();
-    }catch(e){startFallbackWave();}
+    if(waveReady)startWaveLoop();else startFallbackWave();
   }catch(error){
     if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;
     teardownAudio();setRecordingUI(false);
@@ -930,6 +938,7 @@ async function startRecording(){
   }
 }
 function stopRecording(){if(recorder&&recording&&recorder.state!=='inactive'){try{recorder.stop();}catch(e){showRecordingStatus(T('micError'));}}}
+window.__recState=function(){return {recording:recording,chunks:recordingChunks.length,elapsed:recording?Date.now()-recordingStartedAt:0,state:recorder?recorder.state:"none"};};
 async function finishRecording(){
   const target=recordingProjectId,durationMs=Math.max(0,Date.now()-recordingStartedAt),type=(recordingChunks[0]&&recordingChunks[0].type)||(recorder&&recorder.mimeType)||'audio/webm';
   const chunks=recordingChunks;recordingChunks=[];if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;
@@ -1364,7 +1373,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=26"></script>
+<script src="./cloud.js?v=27"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
