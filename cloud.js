@@ -13,7 +13,7 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v29";
+var BUILD="v30";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -391,7 +391,7 @@ function watchProject(id){
       cloudMsgs[id]=snap.docs.map(function(d){var v=d.data();v.id=d.id;return v;});
       if(isRecording()){recDeferred=true;diag("snapshot-deferred");return;}
       diag("snapshot-render");
-      if(view==="proj"&&current&&current.id===id)renderProject();
+      if(view==="proj"&&current&&current.id===id){var fd=$("feed");if(fd)renderCloudFeed(fd);}
     },function(err){loud(errText(err));});
   unsubGoals=db.collection(TEAM+"/projects/"+id+"/goals").orderBy("createdAt","asc")
     .onSnapshot(function(snap){
@@ -399,7 +399,7 @@ function watchProject(id){
       cloudGoals[id]=list;
       list.forEach(function(g){ if(g.done) state[g.id]={d:1,by:"cloud",at:new Date().toISOString()}; else delete state[g.id]; });
       if(isRecording()){recDeferred=true;diag("goals-snapshot-deferred");return;}
-      if(view==="proj"&&current&&current.id===id)renderProject();
+      if(view==="proj"&&current&&current.id===id){var fg=$("feed");if(fg)renderCloudFeed(fg);}
     },function(err){loud(errText(err));});
 }
 function addGoalCloud(projectId,text){
@@ -648,7 +648,8 @@ function hooks(){
   renderProject=function(){
     _renderProject();
     try{
-      if(mode==="cloud"&&user&&current)renderCloudFeed($("feed"));
+      var f0=$("feed");if(f0)f0.dataset.sig="";
+      if(mode==="cloud"&&user&&current)renderCloudFeed(f0);
       paintBanner();
     }catch(e){console.error(e);}
   };
