@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v46 -->
+<!-- build v47 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -491,6 +491,11 @@ html.kb-open .composer{padding-bottom:8px}
 }
 /* avatar photos in the real chat: the image is absolute, so the cell is the anchor */
 .msg .av{position:relative}
+.menu-scrim{background:rgba(3,11,15,.55);-webkit-backdrop-filter:none;backdrop-filter:none}
+.context-menu{background:linear-gradient(160deg,rgba(24,48,57,.98),rgba(11,27,33,.98));-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 54px rgba(0,0,0,.55)}
+.context-menu:before{display:none}
+.av,.cav{background-size:cover;background-position:center;background-repeat:no-repeat}
+.av.has-photo,.cav.has-photo{color:transparent}
 </style>
 </head>
 <body data-me="إسلام عز">
@@ -848,20 +853,26 @@ try{const savedLang=localStorage.getItem(LANG_KEY);if(savedLang==='ar'||savedLan
 let view='home', section='home', current=null, currentDec=null;
 const T=k=>dict[lang][k];
 const pick=(o)=>typeof o==='function'?o:o[lang]!==undefined?o[lang]:o.ar;
+const AVATAR_OK={};
+Object.values(MEMBERS).forEach(m=>{if(m.photo){const i=new Image();i.src=m.photo;}});
 function createAvatar(memberId,className,tagName='div'){
   const member=MEMBERS[memberId]||MEMBERS.instinct;
   const node=document.createElement(tagName);
   node.className=className;
-  node.textContent=member.initial;
   node.dataset.member=memberId;
   node.title=pick(member.name);
   node.setAttribute('aria-label',pick(member.name));
-  if(member.photo){
-    const image=document.createElement('img');
-    image.src=member.photo;
-    image.alt='';
-    image.addEventListener('error',()=>image.remove(),{once:true});
-    node.appendChild(image);
+  if(member.photo&&AVATAR_OK[member.photo]!==false){
+    node.classList.add('has-photo');
+    node.style.backgroundImage='url("'+member.photo+'")';
+    if(AVATAR_OK[member.photo]===undefined){
+      const probe=new Image();
+      probe.onload=()=>{AVATAR_OK[member.photo]=true;};
+      probe.onerror=()=>{AVATAR_OK[member.photo]=false;document.querySelectorAll('[data-member="'+memberId+'"]').forEach(n=>{n.classList.remove('has-photo');n.style.backgroundImage='';n.textContent=member.initial;});};
+      probe.src=member.photo;
+    }
+  }else{
+    node.textContent=member.initial;
   }
   return node;
 }
@@ -1563,7 +1574,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=46"></script>
+<script src="./cloud.js?v=47"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
