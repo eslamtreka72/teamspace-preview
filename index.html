@@ -175,17 +175,17 @@ bdi{unicode-bidi:isolate}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.recording-indicator{color:#ff7272;font-size:12px;font-variant-numeric:tabular-nums}.stop-recording{height:30px;border-radius:15px;padding:0 12px;background:#8e2f3a;color:white;border:0;font:inherit;cursor:pointer}.recording-status{position:fixed;z-index:21;inset:auto 16px 14px auto;margin:0;padding:8px 12px;border-radius:12px;background:#10242b;border:1px solid var(--stroke);font-size:12px}.recording-status:empty{display:none}
 .voice{display:flex;align-items:center;gap:10px}.voice .play{border:0;cursor:pointer;flex:0 0 32px}.voice audio{display:none}
 
-.brand-wordmark{min-width:0;display:flex;align-items:center;justify-content:flex-start}
+.brand-wordmark{min-width:0;width:100%;display:flex;align-items:center;justify-content:flex-start}
 .brand-wordmark svg{display:block;width:170px;height:auto;max-width:100%;overflow:visible}
 .person-chip{gap:6px}.chip-avatar{width:16px;height:16px;border-radius:50%;object-fit:cover;display:block;flex:0 0 16px}
 .back-icon,.mic-icon{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 html[dir=rtl] .back-icon{transform:scaleX(-1)}
-.mic{display:flex;align-items:center;justify-content:center;gap:7px}
+.mic{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--text);border:1px solid var(--stroke);font-family:inherit}
 .context-menu{position:fixed;z-index:40;min-width:148px;display:flex;flex-direction:column;gap:4px;padding:7px;border-radius:15px;background:rgba(10,25,31,.96);border:1px solid var(--stroke);box-shadow:var(--shadow);backdrop-filter:blur(18px)}
 .context-menu[hidden]{display:none}.context-menu button{height:34px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--text);font:inherit;text-align:start;cursor:pointer}.context-menu button:hover,.context-menu button:focus-visible{background:rgba(255,255,255,.10);outline:none}.context-menu .menu-delete{color:#ffb0b0}
 .card.menu-enabled{-webkit-touch-callout:none;user-select:none}.rename-row{display:flex;align-items:center;gap:6px;min-width:0}.rename-input{min-width:0;flex:1;height:32px;border-radius:10px;border:1px solid rgba(70,227,168,.55);background:rgba(0,0,0,.22);color:var(--text);font:inherit;padding:0 9px;outline:none}.rename-actions{display:flex;gap:5px}.rename-actions button{height:29px;padding:0 9px;border-radius:14px;font-size:11px}
 .trash-card{cursor:pointer}.trash-hint{font-size:11px;opacity:.6;margin-top:7px}.trash-restore{margin-inline-start:auto}
-@media(max-width:760px){.brand-wordmark svg{width:152px}.context-menu{min-width:154px}}
+@media(max-width:760px){.brand{justify-content:center}.brand-wordmark{justify-content:center}.brand-wordmark svg{width:220px}.context-menu{min-width:154px}.hright .demo{display:none}}
 @media (max-width:760px){
   .app{flex-direction:column;padding:10px;gap:10px}
   .side{width:auto;flex:0 0 auto;border-radius:22px;padding:10px 12px}
@@ -704,13 +704,13 @@ function idFor(name){ return name==='proj'?'viewProj':name==='dec'?'viewDec':'vi
 
 function openProject(id){
   current=PROJECTS.find(p=>p.id===id); if(!current) return;
-  view='proj'; showView('proj');
+  view='proj';document.getElementById('listAdd').hidden=true;showView('proj');
   renderProject();
   requestAnimationFrame(()=>{const feed=document.getElementById('feed');if(feed) feed.scrollTop=feed.scrollHeight;});
 }
 function openDecList(projectId){
   currentDec=PROJECTS.find(p=>p.id===projectId); if(!currentDec) return;
-  view='dec'; showView('dec');
+  view='dec';document.getElementById('listAdd').hidden=true;showView('dec');
   renderDecision();
 }
 function goBack(){
