@@ -666,7 +666,7 @@ async function boot(){
     }
     if(!window.firebase||!firebase.initializeApp)throw new Error("sdk missing");
     firebase.initializeApp(FBCONFIG);
-    fbauth=firebase.auth();fbstore=firebase.firestore();
+    fbauth=firebase.auth();fbstore=firebase.firestore();db=fbstore;
     try{fbstore.enablePersistence({synchronizeTabs:true}).catch(function(){});}catch(e){}
     mode="cloud";
     fbauth.getRedirectResult().catch(function(err){
