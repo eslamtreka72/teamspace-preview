@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v18 -->
+<!-- build v19 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -372,6 +372,13 @@ input,textarea,select,[contenteditable="true"],.rename-input{-webkit-user-select
   -webkit-user-select:text;user-select:text;-webkit-touch-callout:default;padding-inline-end:58px}
 .uid-copy{position:absolute;inset-inline-end:10px;top:10px;height:28px;border-radius:14px;padding:0 11px;
   border:1px solid rgba(70,227,168,.45);background:rgba(70,227,168,.14);color:var(--accent);font:inherit;font-size:11.5px;cursor:pointer}
+.auth-google{width:100%;height:44px;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:10px;
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.10);color:var(--text);font:inherit;font-size:13.5px;font-weight:600;
+  cursor:pointer;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);transition:transform .22s var(--press)}
+.auth-google:active{transform:scale(.97)}
+.auth-google svg{width:18px;height:18px;flex:0 0 18px}
+.auth-divider{display:flex;align-items:center;gap:10px;margin:12px 0 10px;font-size:11px;opacity:.55}
+.auth-divider:before,.auth-divider:after{content:"";flex:1;height:1px;background:rgba(255,255,255,.16)}
 .auth-link{display:block;width:100%;margin:10px 0 0;border:0;background:transparent;color:var(--accent);
   font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;opacity:.9}
 .auth-info{min-height:16px;font-size:11.5px;line-height:1.6;color:var(--accent);margin:0 0 8px}

@@ -73,6 +73,8 @@ function buildAuthUI(){
     '<div class="auth-logo">Creativity <b>Team</b></div>'+
     '<h2 id="authTitle">تسجيل الدخول</h2>'+
     '<p class="auth-sub" id="authSub">ادخل بحسابك عشان الشات والأهداف تبقى مشتركة مع التيم.</p>'+
+    '<button class="auth-google" id="authGoogle" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.3 17.6 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.5c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.6-10.3 6.6-17.5Z"/><path fill="#FBBC05" d="M10.4 28.7A14.6 14.6 0 0 1 9.6 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.8-6.1Z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.5-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.9 2.4-6.4 0-11.7-3.8-13.6-9.2l-7.8 6.1C6.5 42.6 14.6 48 24 48Z"/></svg><span>'+L("الدخول بجوجل","Continue with Google")+'</span></button>'+
+    '<div class="auth-divider"><span>'+L("أو","or")+'</span></div>'+
     '<label class="auth-label" for="authEmail">الإيميل</label>'+
     '<input id="authEmail" class="auth-input" type="email" inputmode="email" autocomplete="username" dir="ltr" placeholder="name@example.com">'+
     '<div id="authPassWrap"><label class="auth-label" for="authPass">الباسورد</label>'+
@@ -90,6 +92,7 @@ function buildAuthUI(){
   $("authSwitch").addEventListener("click",function(){
     authMode=authMode==="signin"?"signup":"signin";paintAuth();$("authEmail").focus();
   });
+  $("authGoogle").addEventListener("click",googleSignIn);
   $("authForgot").addEventListener("click",function(){
     authMode=authMode==="reset"?"signin":"reset";paintAuth();
     var f=authMode==="reset"?$("authEmail"):$("authEmail");if(f)f.focus();
@@ -114,6 +117,8 @@ function paintAuth(){
   $("authSwitch").textContent=signup?L("ادخل من هنا","Sign in"):L("اعمل حساب جديد","Create account");
   $("authSwitch").parentNode.style.display=reset?"none":"";
   $("authPassWrap").style.display=reset?"none":"";
+  $("authGoogle").style.display=reset?"none":"";
+  var gd=document.querySelector(".auth-divider");if(gd)gd.style.display=reset?"none":"";
   $("authForgot").textContent=reset?L("رجوع لتسجيل الدخول","Back to sign in"):L("نسيت كلمة المرور؟","Forgot password?");
   $("authPass").setAttribute("autocomplete",signup?"new-password":"current-password");
   $("authError").textContent="";
@@ -137,6 +142,27 @@ function authErrorText(err){
   if(code.indexOf("network-request-failed")>=0||code.indexOf("unavailable")>=0)
     return L("مش قادرين نوصل لفايربيز — جرّب تاني.","Cannot reach Firebase — try again.");
   return errText(err);
+}
+function googleSignIn(){
+  if(authBusy)return;
+  if(mode==="local"||!fbauth){setAuthError(L("مش قادرين نوصل لفايربيز دلوقتي.","Firebase is unreachable right now."));return;}
+  if(!window.firebase||!firebase.auth.GoogleAuthProvider){setAuthError(L("الدخول بجوجل مش متاح دلوقتي.","Google sign-in is unavailable right now."));return;}
+  authBusy=true;setAuthError("");$("authInfo").textContent="";
+  var provider=new firebase.auth.GoogleAuthProvider();
+  fbauth.signInWithPopup(provider).then(function(){authBusy=false;closeAuth();}).catch(function(err){
+    var code=(err&&(err.code||err.message))||"";
+    if(code.indexOf("popup-blocked")>=0||code.indexOf("operation-not-supported")>=0||code.indexOf("web-storage-unsupported")>=0){
+      setAuthError(L("المتصفح منع النافذة — بنحوّلك لصفحة جوجل.","The browser blocked the popup — taking you to Google instead."));
+      fbauth.signInWithRedirect(provider).catch(function(e2){authBusy=false;setAuthError(authErrorText(e2));});
+      return;
+    }
+    authBusy=false;
+    if(code.indexOf("popup-closed-by-user")>=0||code.indexOf("cancelled-popup-request")>=0)
+      setAuthError(L("اتلغى الدخول بجوجل.","Google sign-in was cancelled."));
+    else if(code.indexOf("account-exists-with-different-credential")>=0)
+      setAuthError(L("الإيميل ده مسجل بطريقة دخول تانية — جرّب بالإيميل والباسورد.","That email is registered with another sign-in method — use email and password."));
+    else setAuthError(authErrorText(err));
+  });
 }
 function submitReset(){
   if(authBusy)return;
@@ -643,6 +669,13 @@ async function boot(){
     fbauth=firebase.auth();fbstore=firebase.firestore();
     try{fbstore.enablePersistence({synchronizeTabs:true}).catch(function(){});}catch(e){}
     mode="cloud";
+    fbauth.getRedirectResult().catch(function(err){
+      var code=(err&&(err.code||err.message))||"";
+      if(!code)return;
+      if(code.indexOf("account-exists-with-different-credential")>=0)
+        setAuthError(L("الإيميل ده مسجل بطريقة دخول تانية — جرّب بالإيميل والباسورد.","That email is registered with another sign-in method — use email and password."));
+      else setAuthError(authErrorText(err));
+    });
     fbauth.onAuthStateChanged(function(u){onUser(u);if(!u)maybePromptAuth();});
   }catch(e){
     mode="offline";noteFor("offline");console.warn("shared mode off:",e&&e.message);
