@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v12 -->
+<!-- build v13 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -176,7 +176,7 @@ bdi{unicode-bidi:isolate}
 .voice{display:flex;align-items:center;gap:10px}.voice .play{border:0;cursor:pointer;flex:0 0 32px}.voice audio{display:none}
 
 .brand-wordmark{min-width:0;width:100%;display:flex;align-items:center;justify-content:flex-start}
-.brand-wordmark svg{display:block;width:170px;height:auto;max-width:100%;overflow:visible;direction:ltr}
+.brand-wordmark .wordmark{display:block;width:206px;height:auto;max-width:100%}
 .person-chip{gap:6px}.chip-avatar{width:16px;height:16px;border-radius:50%;object-fit:cover;display:block;flex:0 0 16px}
 .back-icon,.mic-icon{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 html[dir=rtl] .back-icon{transform:scaleX(-1)}
@@ -185,7 +185,7 @@ html[dir=rtl] .back-icon{transform:scaleX(-1)}
 .context-menu[hidden]{display:none}.context-menu button{height:34px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--text);font:inherit;text-align:start;cursor:pointer}.context-menu button:hover,.context-menu button:focus-visible{background:rgba(255,255,255,.10);outline:none}.context-menu .menu-delete{color:#ffb0b0}
 .card.menu-enabled{-webkit-touch-callout:none;user-select:none}.rename-row{display:flex;align-items:center;gap:6px;min-width:0}.rename-input{min-width:0;flex:1;height:32px;border-radius:10px;border:1px solid rgba(70,227,168,.55);background:rgba(0,0,0,.22);color:var(--text);font:inherit;padding:0 9px;outline:none}.rename-actions{display:flex;gap:5px}.rename-actions button{height:29px;padding:0 9px;border-radius:14px;font-size:11px}
 .trash-card{cursor:pointer}.trash-hint{font-size:11px;opacity:.6;margin-top:7px}.trash-restore{margin-inline-start:auto}
-@media(max-width:760px){.brand{justify-content:center}.brand-wordmark{justify-content:center}.brand-wordmark svg{width:220px}.context-menu{min-width:154px}.hright .demo{display:none}}
+@media(max-width:760px){.brand{justify-content:center}.brand-wordmark{justify-content:center}.brand-wordmark .wordmark{width:244px}.context-menu{min-width:154px}.hright .demo{display:none}}
 @media (max-width:760px){
   .app{flex-direction:column;padding:10px;gap:10px}
   .side{width:auto;flex:0 0 auto;border-radius:22px;padding:10px 12px}
@@ -298,7 +298,7 @@ html[dir=rtl] .back-icon{transform:scaleX(-1)}
 <div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
 <div class="app">
   <aside class="side">
-    <div class="brand brand-wordmark" aria-label="Creativity Team"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C5CFF"/><stop offset=".55" stop-color="#22C7E6"/><stop offset="1" stop-color="#37E6A0"/></linearGradient></defs><rect x="6" y="6" width="708" height="168" rx="42" fill="#10131f" stroke="#ffffff" stroke-opacity=".22"/><circle cx="86" cy="90" r="44" fill="url(#g)"/><path d="M104 66a30 30 0 1 0 0 48" fill="none" stroke="#0b0e18" stroke-width="13" stroke-linecap="round"/><path d="M72 90h34" stroke="#0b0e18" stroke-width="11" stroke-linecap="round"/><text x="152" y="98" font-family="Inter,Arial,sans-serif" font-size="54" font-weight="800" fill="#ffffff">Creativity <tspan fill="url(#g)">Team</tspan></text><text x="155" y="132" font-family="Inter,Arial,sans-serif" font-size="19" font-weight="600" letter-spacing="5" fill="#aeb8d8">CREATE · CHAT · BUILD</text></svg></div>
+    <div class="brand brand-wordmark" dir="ltr" aria-label="Creativity Team"><img class="wordmark" src="ct-wordmark.svg" alt="Creativity Team"></div>
     <div class="demo demo-side" id="demoSide">معاينة · بيانات تجريبية</div>
     <nav class="nav" id="nav">
       <div class="item active" data-filter="all"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="t" data-i18n="navAll">عام</span><span class="count" id="n-all">0</span></div>
