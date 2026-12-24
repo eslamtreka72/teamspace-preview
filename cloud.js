@@ -13,7 +13,7 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v31";
+var BUILD="v32";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -307,10 +307,12 @@ function bannerText(){
   return L("مش قادرين نوصل لفايربيز — الرسايل مش هتتبعت","Cannot reach Firebase — messages will not be sent");
 }
 function paintBadges(){
-  var live=!!(fbauth&&fbauth.currentUser&&connState==="online");
+  // The demo badge may only appear once the page has positively established
+  // that it is in demo/local mode. While the state is unknown, show nothing.
+  var show=!!(fbauth&&!fbauth.currentUser&&(connState==="local"||connState==="offline"));
   ["demo","demoSide"].forEach(function(id){
     var el2=document.getElementById(id);
-    if(el2)el2.hidden=live;
+    if(el2)el2.hidden=!show;
   });
 }
 function paintBanner(){
@@ -826,7 +828,7 @@ function capInputs(){
   if(gi&&!gi.getAttribute("maxlength"))gi.setAttribute("maxlength","500");
 }
 async function boot(){
-  buildAuthUI();accountChip();addAttachButton();hooks();capInputs();paintComposer();
+  buildAuthUI();accountChip();addAttachButton();hooks();capInputs();paintComposer();paintBadges();
   try{
     if(!window.firebase){
       await loadScript(SDK+"firebase-app-compat.js");
