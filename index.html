@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v27 -->
+<!-- build v28 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -921,7 +921,11 @@ async function startRecording(){
       audioCtx=new Ctx({latencyHint:'interactive'});
       analyser=audioCtx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=0.6;
       audioCtx.createMediaStreamSource(recordingStream).connect(analyser);
-      if(audioCtx.state==='suspended')await audioCtx.resume();
+      // Never let the meter hold up the recording: resume in the background and
+      // carry on after at most 300ms if the context refuses to start.
+      if(audioCtx.state==='suspended'){
+        try{ await Promise.race([audioCtx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,300))]); }catch(e){}
+      }
       waveReady=true;
     }catch(e){}
     recorder=new MediaRecorder(recordingStream,options);recordingChunks=[];recordingProjectId=current.id;recordingStartedAt=Date.now();recording=true;
@@ -1373,7 +1377,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=27"></script>
+<script src="./cloud.js?v=28"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
