@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v32 -->
+<!-- build v33 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -414,7 +414,7 @@ input,textarea,select,[contenteditable="true"],.rename-input{-webkit-user-select
 <div class="app">
   <aside class="side">
     <div class="brand brand-wordmark" dir="ltr" aria-label="Creativity Team"><img class="wordmark" src="ct-wordmark.svg" alt="Creativity Team"></div>
-    <div class="demo demo-side" id="demoSide">معاينة · بيانات تجريبية</div>
+    <div class="demo demo-side" id="demoSide" hidden>معاينة · بيانات تجريبية</div>
     <nav class="nav" id="nav">
       <div class="item active" data-filter="all"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="t" data-i18n="navAll">عام</span><span class="count" id="n-all">0</span></div>
       <div class="item" data-filter="work"><svg viewBox="0 0 24 24"><path d="M3 7h18v12H3zM8 7V5h8v2"/></svg><span class="t" data-i18n="navWork">شغل</span><span class="count" id="n-work">0</span></div>
@@ -436,7 +436,7 @@ input,textarea,select,[contenteditable="true"],.rename-input{-webkit-user-select
       </div>
       <div class="hright">
         <button class="list-add" id="listAdd" type="button" hidden><span aria-hidden="true">+</span><span id="listAddLabel">مشروع جديد</span></button>
-        <div class="demo" id="demo">معاينة · بيانات تجريبية</div>
+        <div class="demo" id="demo" hidden>معاينة · بيانات تجريبية</div>
         <div class="lang" id="lang" role="button" tabindex="0" aria-label="عربي / English">EN</div>
         <div class="chip person-chip"><img class="chip-avatar" src="avatar-eslam.jpg" alt=""><span>Eslam Ezz</span></div>
         <div class="chip person-chip"><img class="chip-avatar" src="instinct-logo.png" alt=""><span>Instinct</span></div>
@@ -1377,7 +1377,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=32"></script>
+<script src="./cloud.js?v=33"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
