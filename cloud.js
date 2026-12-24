@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v36";
-var BUILD_ID="b36-2215";
+var BUILD="v37";
+var BUILD_ID="b37-2246";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -566,49 +566,28 @@ function base64InWorker(buffer,onProgress){
     w.postMessage({buffer:buffer},[buffer]);
   });
 }
-async function uploadAttachment(info,onProgress){
+function blobToBase64(blob){
+  return new Promise(function(res,rej){
+    var r=new FileReader();
+    r.onload=function(){var s=String(r.result);res(s.slice(s.indexOf(",")+1));};
+    r.onerror=function(){rej(r.error);};
+    r.readAsDataURL(blob);
+  });
+}
+async function uploadAttachment(info){
   if(!db||!user) throw {code:"unavailable"};
   var fileId="f"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-  var buffer=await info.blob.arrayBuffer();
-  var base64=await base64InWorker(buffer,function(p){ if(onProgress)onProgress(p*0.45); });
+  var base64=await blobToBase64(info.blob);
   var chunks=Math.max(1,Math.ceil(base64.length/CHUNK_BYTES));
-  await db.doc(TEAM+"/files/"+fileId).set({
+  var writes=[db.doc(TEAM+"/files/"+fileId).set({
     name:info.name,size:info.size,type:info.type,isImage:!!info.isImage,chunks:chunks,
     ownerUid:user.uid,ownerName:displayName(),createdAt:stamp()
-  });
+  })];
   for(var i=0;i<chunks;i++){
-    await db.doc(TEAM+"/files/"+fileId+"/chunks/"+String(i).padStart(4,"0")).set({data:base64.slice(i*CHUNK_BYTES,(i+1)*CHUNK_BYTES)});
-    if(onProgress)onProgress(0.45+0.55*((i+1)/chunks));
+    writes.push(db.doc(TEAM+"/files/"+fileId+"/chunks/"+String(i).padStart(4,"0")).set({data:base64.slice(i*CHUNK_BYTES,(i+1)*CHUNK_BYTES)}));
   }
+  await Promise.all(writes);
   return {fileId:fileId,name:info.name,size:info.size,type:info.type,isImage:!!info.isImage,chunks:chunks};
-}
-async function sendAttachment(){
-  if(!pendingAttachment||!current)return;
-  var info=pendingAttachment;
-  if(!user){
-    var lid="local"+Date.now().toString(36);
-    localFiles[lid]={blob:info.blob};
-    var ref0={fileId:lid,name:info.name,size:info.size,type:info.type,isImage:!!info.isImage,local:true};
-    var prev=Array.isArray(chatState[current.id])?chatState[current.id]:[];
-    chatState[current.id]=prev.concat({who:"me",member:"eslam",name:MEMBERS.eslam.name,attachment:ref0,createdAt:new Date().toISOString()});
-    if(!saveChatState()){chatState[current.id]=prev;loud(L("مقدرناش نحفظ المرفق","Could not save the attachment"));return;}
-    if(info.url)URL.revokeObjectURL(info.url);
-    pendingAttachment=null;renderPendingFile();renderProject();
-    return;
-  }
-  var host=$("pendingFile");
-  if(host&&host._bar){host._bar.hidden=false;host._fill.style.width="0%";}
-  try{
-    var ref=await uploadAttachment(info,function(p){if(host&&host._fill)host._fill.style.width=Math.round(p*100)+"%";});
-    await db.collection(TEAM+"/projects/"+current.id+"/messages").add({
-      text:"",authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:ref
-    });
-    if(info.url)URL.revokeObjectURL(info.url);
-    pendingAttachment=null;renderPendingFile();
-  }catch(err){
-    if(host&&host._bar)host._bar.hidden=true;
-    toastError(err);
-  }
 }
 async function fetchAttachmentBlob(ref){
   if(feedCache[ref.fileId])return feedCache[ref.fileId];
@@ -850,10 +829,9 @@ function hooks(){
       if(sendBtn)sendBtn.disabled=true;
       if(delBtn)delBtn.disabled=true;
       diag("voice-upload-start",clip.blob.size);
+      if(timeEl)timeEl.textContent=L("بيتبعت…","Sending…");
       try{
-        var vref=await uploadAttachment({blob:clip.blob,name:"voice-"+Date.now().toString(36)+".webm",size:clip.blob.size,type:clip.mimeType||"audio/webm",isImage:false},
-          function(p){ if(timeEl)timeEl.textContent=L("بيتبعت ","Sending ")+Math.round(p*100)+"%"; });
-        if(timeEl)timeEl.textContent=L("بيتحفظ…","Saving…");
+        var vref=await uploadAttachment({blob:clip.blob,name:"voice-"+Date.now().toString(36)+".webm",size:clip.blob.size,type:clip.mimeType||"audio/webm",isImage:false});
         await db.collection(TEAM+"/projects/"+current.id+"/messages").add({text:"",authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:vref});
         diag("voice-upload-done");
         clearPendingClip();

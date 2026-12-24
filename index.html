@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v36 -->
+<!-- build v37 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -436,6 +436,11 @@ input,textarea,select,[contenteditable="true"],.rename-input{-webkit-user-select
     font-size:11px;letter-spacing:.3px;color:#9fe8c9;background:rgba(91,227,176,.14);
     border:1px solid rgba(91,227,176,.35);direction:ltr}
   .build-line{opacity:.85;font-size:11px;direction:ltr;text-align:center}
+.item{-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background .15s var(--smooth)}
+@media(max-width:760px){
+  .blob{animation:none;filter:blur(40px)}
+  .side{-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}
+}
 </style>
 </head>
 <body data-me="إسلام عز">
@@ -1384,13 +1389,18 @@ document.getElementById('createModal').addEventListener('click',event=>{if(event
 document.addEventListener('pointerdown',event=>{if(!event.target.closest('#cardMenu'))hideCardMenu();},true);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){hideCardMenu();if(editingId)finishInlineRename(editingId,false);}});
 document.getElementById('createText').addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();createEntry();}});
+var _navRaf=0;
 function goToSection(filter){
+  var target=filter==='all'?'home':filter;
+  if(view==='list'&&section===target&&!current&&!currentDec)return;
   document.querySelectorAll('#nav .item').forEach(x=>x.classList.toggle('active',x.dataset.filter===filter));
   if(recording)stopRecording();
-  section=filter==='all'?'home':filter;
+  section=target;
   hideCardMenu();hideToast();
   view='list'; current=null; currentDec=null;
-  showView('list'); renderSection();
+  showView('list');
+  cancelAnimationFrame(_navRaf);
+  _navRaf=requestAnimationFrame(()=>renderSection());
 }
 document.querySelectorAll('#nav .item').forEach(it=>it.addEventListener('click',()=>goToSection(it.dataset.filter)));
 
@@ -1425,7 +1435,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=36"></script>
+<script src="./cloud.js?v=37"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
