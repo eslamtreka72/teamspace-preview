@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v48 -->
+<!-- build v49 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -496,6 +496,10 @@ html.kb-open .composer{padding-bottom:8px}
 .context-menu:before{display:none}
 .av,.cav{background-size:cover;background-position:center;background-repeat:no-repeat}
 .av.has-photo,.cav.has-photo{color:transparent}
+.av.has-photo,.cav.has-photo,.msg .av.has-photo{background-size:cover;background-position:center;background-repeat:no-repeat}
+.composer .box{flex-wrap:wrap}
+.composer textarea{flex:1 1 160px;min-width:min(160px,100%)}
+.composer .box>*:not(textarea){flex:0 0 auto}
 </style>
 </head>
 <body data-me="إسلام عز">
@@ -865,10 +869,12 @@ function createAvatar(memberId,className,tagName='div'){
   if(member.photo&&AVATAR_OK[member.photo]!==false){
     node.classList.add('has-photo');
     node.style.backgroundImage='url("'+member.photo+'")';
+    node.style.backgroundPosition='center';
+    node.style.backgroundRepeat='no-repeat';
     if(AVATAR_OK[member.photo]===undefined){
       const probe=new Image();
       probe.onload=()=>{AVATAR_OK[member.photo]=true;};
-      probe.onerror=()=>{AVATAR_OK[member.photo]=false;document.querySelectorAll('[data-member="'+memberId+'"]').forEach(n=>{n.classList.remove('has-photo');n.style.backgroundImage='';n.textContent=member.initial;});};
+      probe.onerror=()=>{AVATAR_OK[member.photo]=false;document.querySelectorAll('[data-member="'+memberId+'"]').forEach(n=>{n.classList.remove('has-photo');n.style.backgroundImage='';n.style.backgroundPosition='';n.style.backgroundRepeat='';n.textContent=member.initial;});};
       probe.src=member.photo;
     }
   }else{
@@ -1397,8 +1403,8 @@ function renderProject(){
   [...(p.msgs||[]),...savedMessages].forEach(m=>{
     const wrap=document.createElement('div'); wrap.className='msg '+(m.who==='me'?'me':'agent');
     const av=createAvatar(memberForMessage(m),'av');
-    if(m.who==='agent'&&!m.blue){ av.style.background='linear-gradient(150deg,#7bf3c6,#35d698)'; av.style.color='#04261a'; }
-    if(m.blue){ av.style.background='rgba(124,200,255,.25)'; av.style.color='#7cc8ff'; }
+    if(m.who==='agent'&&!m.blue){ av.style.backgroundColor='#35d698'; av.style.color='#04261a'; }
+    if(m.blue){ av.style.backgroundColor='rgba(124,200,255,.25)'; av.style.color='#7cc8ff'; }
     const holder=document.createElement('div');
     const b=document.createElement('div'); b.className='bubble';
     const nm=document.createElement('div'); nm.className='name'; nm.setAttribute('dir','auto');
@@ -1584,7 +1590,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=48"></script>
+<script src="./cloud.js?v=49"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
