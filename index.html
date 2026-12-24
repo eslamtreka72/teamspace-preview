@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v17 -->
+<!-- build v18 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -372,6 +372,14 @@ input,textarea,select,[contenteditable="true"],.rename-input{-webkit-user-select
   -webkit-user-select:text;user-select:text;-webkit-touch-callout:default;padding-inline-end:58px}
 .uid-copy{position:absolute;inset-inline-end:10px;top:10px;height:28px;border-radius:14px;padding:0 11px;
   border:1px solid rgba(70,227,168,.45);background:rgba(70,227,168,.14);color:var(--accent);font:inherit;font-size:11.5px;cursor:pointer}
+.auth-link{display:block;width:100%;margin:10px 0 0;border:0;background:transparent;color:var(--accent);
+  font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;opacity:.9}
+.auth-info{min-height:16px;font-size:11.5px;line-height:1.6;color:var(--accent);margin:0 0 8px}
+.pw-box{margin:4px 0 14px;padding:12px;border-radius:16px;background:rgba(0,0,0,.22);border:1px solid var(--stroke)}
+.pw-title{font-size:12px;opacity:.8;margin-bottom:9px}
+.pw-box .auth-input{margin-bottom:9px;height:38px;font-size:13px}
+.pw-box .auth-error{min-height:16px;margin:0 0 8px}
+.pw-box .auth-submit{height:38px;font-size:13px}
 .attach-btn{width:34px;padding:0;flex:0 0 34px}
 .pending-file{padding:8px 10px;position:relative}
 .pending-thumb{width:46px;height:46px;border-radius:12px;object-fit:cover;flex:0 0 46px}

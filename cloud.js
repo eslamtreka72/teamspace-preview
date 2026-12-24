@@ -75,10 +75,12 @@ function buildAuthUI(){
     '<p class="auth-sub" id="authSub">ادخل بحسابك عشان الشات والأهداف تبقى مشتركة مع التيم.</p>'+
     '<label class="auth-label" for="authEmail">الإيميل</label>'+
     '<input id="authEmail" class="auth-input" type="email" inputmode="email" autocomplete="username" dir="ltr" placeholder="name@example.com">'+
-    '<label class="auth-label" for="authPass">الباسورد</label>'+
-    '<input id="authPass" class="auth-input" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••••">'+
+    '<div id="authPassWrap"><label class="auth-label" for="authPass">الباسورد</label>'+
+    '<input id="authPass" class="auth-input" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••••"></div>'+
     '<div class="auth-error" id="authError" role="alert"></div>'+
+    '<div class="auth-info" id="authInfo" role="status"></div>'+
     '<button class="auth-submit" id="authSubmit" type="button">دخول</button>'+
+    '<button class="auth-link" id="authForgot" type="button">نسيت كلمة المرور؟</button>'+
     '<div class="auth-switch"><span id="authSwitchText">مالكش حساب؟</span> <button id="authSwitch" type="button">اعمل حساب جديد</button></div>'+
     '<button class="auth-skip" id="authSkip" type="button">المتابعة بدون حساب (وضع تجريبي)</button>'+
     '<p class="auth-note" id="authNote">الباسورد مش بيتحفظ في الصفحة ولا بيتبعت لحد — فايربيز بس اللي بيشوفه.</p>';
@@ -87,6 +89,10 @@ function buildAuthUI(){
   $("authSubmit").addEventListener("click",submitAuth);
   $("authSwitch").addEventListener("click",function(){
     authMode=authMode==="signin"?"signup":"signin";paintAuth();$("authEmail").focus();
+  });
+  $("authForgot").addEventListener("click",function(){
+    authMode=authMode==="reset"?"signin":"reset";paintAuth();
+    var f=authMode==="reset"?$("authEmail"):$("authEmail");if(f)f.focus();
   });
   $("authSkip").addEventListener("click",function(){
     try{localStorage.setItem(DISMISS_KEY,"1");}catch(e){}
@@ -97,14 +103,21 @@ function buildAuthUI(){
   $("authEmail").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("authPass").focus();}});
 }
 function paintAuth(){
-  var signup=authMode==="signup";
-  $("authTitle").textContent=signup?L("إنشاء حساب","Create account"):L("تسجيل الدخول","Sign in");
-  $("authSub").textContent=signup?L("اعمل حسابك بإيميل وباسورد، وبعد كده الشات والأهداف تبقى مشتركة.","Create your account with an email and password; the chat and goals become shared."):L("ادخل بحسابك عشان الشات والأهداف تبقى مشتركة مع التيم.","Sign in so the chat and goals are shared with the team.");
-  $("authSubmit").textContent=signup?L("إنشاء الحساب","Create account"):L("دخول","Sign in");
+  var signup=authMode==="signup",reset=authMode==="reset";
+  $("authTitle").textContent=reset?L("استعادة كلمة المرور","Reset password"):signup?L("إنشاء حساب","Create account"):L("تسجيل الدخول","Sign in");
+  $("authSub").textContent=reset
+    ? L("اكتب إيميلك وهنبعتلك رسالة فيها لينك تغيّر منه الباسورد.","Enter your email and we will send you a link to change your password.")
+    : signup?L("اعمل حسابك بإيميل وباسورد، وبعد كده الشات والأهداف تبقى مشتركة.","Create your account with an email and password; the chat and goals become shared.")
+    :L("ادخل بحسابك عشان الشات والأهداف تبقى مشتركة مع التيم.","Sign in so the chat and goals are shared with the team.");
+  $("authSubmit").textContent=reset?L("ابعت لينك الاستعادة","Send reset link"):signup?L("إنشاء الحساب","Create account"):L("دخول","Sign in");
   $("authSwitchText").textContent=signup?L("عندك حساب؟","Have an account?"):L("مالكش حساب؟","No account yet?");
   $("authSwitch").textContent=signup?L("ادخل من هنا","Sign in"):L("اعمل حساب جديد","Create account");
+  $("authSwitch").parentNode.style.display=reset?"none":"";
+  $("authPassWrap").style.display=reset?"none":"";
+  $("authForgot").textContent=reset?L("رجوع لتسجيل الدخول","Back to sign in"):L("نسيت كلمة المرور؟","Forgot password?");
   $("authPass").setAttribute("autocomplete",signup?"new-password":"current-password");
   $("authError").textContent="";
+  $("authInfo").textContent="";
 }
 function openAuth(which){
   authMode=which||"signin";
@@ -113,7 +126,38 @@ function openAuth(which){
 }
 function closeAuth(){var w=$("authWrap");if(w)w.hidden=true;authOpen=false;var p=$("authPass");if(p)p.value="";}
 function setAuthError(msg){var e=$("authError");if(e)e.textContent=msg||"";}
+function authErrorText(err){
+  var code=(err&&(err.code||err.message))||"";
+  if(code.indexOf("wrong-password")>=0||code.indexOf("invalid-credential")>=0)
+    return L("الباسورد الحالي غلط.","The current password is wrong.");
+  if(code.indexOf("weak-password")>=0)
+    return L("الباسورد الجديد ضعيف — لازم ٦ حروف على الأقل.","The new password is weak — at least 6 characters.");
+  if(code.indexOf("too-many-requests")>=0)
+    return L("محاولات كتير — استنى شوية وجرب تاني.","Too many attempts — wait a moment and try again.");
+  if(code.indexOf("network-request-failed")>=0||code.indexOf("unavailable")>=0)
+    return L("مش قادرين نوصل لفايربيز — جرّب تاني.","Cannot reach Firebase — try again.");
+  return errText(err);
+}
+function submitReset(){
+  if(authBusy)return;
+  if(mode==="local"||!fbauth){setAuthError(L("مش قادرين نوصل لفايربيز دلوقتي.","Firebase is unreachable right now."));return;}
+  var email=($("authEmail").value||"").trim();
+  if(!email){setAuthError(L("اكتب الإيميل الأول.","Enter your email first."));return;}
+  authBusy=true;setAuthError("");$("authInfo").textContent="";
+  var btn=$("authSubmit"),label=btn.textContent;
+  btn.disabled=true;btn.textContent=L("جاري الإرسال…","Sending…");
+  fbauth.sendPasswordResetEmail(email).then(function(){
+    $("authInfo").textContent=L("لو الإيميل ده معمول بيه حساب، هتوصلك رسالة فيها لينك تغيير الباسورد خلال دقايق.","If that email has an account, a reset link will arrive within a few minutes.");
+  }).catch(function(err){
+    var code=(err&&(err.code||err.message))||"";
+    if(code.indexOf("invalid-email")>=0)setAuthError(L("الإيميل مش مظبوط.","That email is not valid."));
+    else if(code.indexOf("too-many-requests")>=0)setAuthError(L("طلبات كتير — استنى شوية وجرب تاني.","Too many requests — wait a moment and try again."));
+    else if(code.indexOf("network-request-failed")>=0||code.indexOf("unavailable")>=0)setAuthError(L("مش قادرين نوصل لفايربيز — جرّب تاني.","Cannot reach Firebase — try again."));
+    else setAuthError(errText(err));
+  }).then(function(){authBusy=false;btn.disabled=false;btn.textContent=label;});
+}
 function submitAuth(){
+  if(authMode==="reset")return submitReset();
   if(authBusy)return;
   if(mode==="local"||!fbauth){setAuthError(L("مش قادرين نوصل لفايربيز دلوقتي.","Firebase is unreachable right now."));return;}
   var email=($("authEmail").value||"").trim();
@@ -163,6 +207,14 @@ function openAccountSheet(){
     '</div>'+
     '<p class="auth-note">'+L("ابعت المعرّف ده لميوز عشان يتحط في قواعد التيم.","Send this ID so it can be added to the team rules.")+'</p>'+
     '<p class="auth-note">'+L("الشات والأهداف بتتحفظ في تيم واحد ومشتركة مع الأعضاء التلاتة.","Chat and goals are stored once for the team and shared by all three members.")+'</p>'+
+    '<div class="pw-box">'+
+      '<div class="pw-title">'+L("تغيير كلمة المرور","Change password")+'</div>'+
+      '<input id="pwCurrent" class="auth-input" type="password" dir="ltr" autocomplete="current-password" placeholder="'+L("الباسورد الحالي","Current password")+'">'+
+      '<input id="pwNew" class="auth-input" type="password" dir="ltr" autocomplete="new-password" placeholder="'+L("الباسورد الجديد","New password")+'">'+
+      '<input id="pwConfirm" class="auth-input" type="password" dir="ltr" autocomplete="new-password" placeholder="'+L("تأكيد الباسورد الجديد","Confirm new password")+'">'+
+      '<div class="auth-error" id="pwError" role="alert"></div>'+
+      '<button class="auth-submit" id="pwSubmit" type="button">'+L("تغيير الباسورد","Change password")+'</button>'+
+    '</div>'+
     '<button class="auth-submit" id="accountOut" type="button">'+L("تسجيل الخروج","Sign out")+'</button>'+
     '<button class="auth-skip" id="accountClose" type="button">'+L("رجوع","Back")+'</button>';
   wrap.appendChild(card);document.body.appendChild(wrap);
@@ -185,6 +237,26 @@ function openAccountSheet(){
   });
   wrap.addEventListener("click",function(e){if(e.target===wrap)wrap.remove();});
   card.querySelector("#accountClose").addEventListener("click",function(){wrap.remove();});
+  card.querySelector("#pwSubmit").addEventListener("click",function(){
+    if(!user||!fbauth)return;
+    var cur=card.querySelector("#pwCurrent").value||"";
+    var nw=card.querySelector("#pwNew").value||"";
+    var cf=card.querySelector("#pwConfirm").value||"";
+    var errEl=card.querySelector("#pwError"),btn=card.querySelector("#pwSubmit");
+    errEl.textContent="";
+    if(!cur||!nw||!cf){errEl.textContent=L("اكمل التلات خانات.","Fill all three fields.");return;}
+    if(nw!==cf){errEl.textContent=L("الباسورد الجديد وتأكيده مش زي بعض.","The new password and its confirmation do not match.");return;}
+    if(nw.length<6){errEl.textContent=L("الباسورد الجديد ضعيف — لازم ٦ حروف على الأقل.","The new password is weak — at least 6 characters.");return;}
+    btn.disabled=true;var label=btn.textContent;btn.textContent=L("جاري التغيير…","Saving…");
+    var cred=firebase.auth.EmailAuthProvider.credential(user.email,cur);
+    user.reauthenticateWithCredential(cred).then(function(){return user.updatePassword(nw);})
+      .then(function(){
+        card.querySelector("#pwCurrent").value="";card.querySelector("#pwNew").value="";card.querySelector("#pwConfirm").value="";
+        loud(L("اتغيرت كلمة المرور","Password changed"));
+      })
+      .catch(function(err){errEl.textContent=authErrorText(err);})
+      .then(function(){btn.disabled=false;btn.textContent=label;});
+  });
   card.querySelector("#accountOut").addEventListener("click",function(){
     if(fbauth)fbauth.signOut().catch(function(e){loud(errText(e));});
     wrap.remove();
