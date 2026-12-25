@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v59";
-var BUILD_ID="b59-1300";
+var BUILD="v60";
+var BUILD_ID="b60-1700";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -37,6 +37,106 @@ var IDKEY="ct_identity_v1",cachedId=null;
 try{var _ci=localStorage.getItem(IDKEY);if(_ci)cachedId=JSON.parse(_ci);T.cacheHit=!!cachedId;}catch(e){T.cacheHit=false;}
 if(!cachedId&&window.__ctId&&window.__ctId.name){cachedId={uid:window.__ctId.uid||"",name:window.__ctId.name};T.cacheHit=true;}
 /* v59: the last thread each project showed, so the chat reads before Firebase answers */
+/* ---------- notifications (v60) ---------- */
+var BELLKEY="ct_bell_v1";
+var PUSH_PUBLIC_KEY="BM4pgGicqfuJIyPwbKPLnDFyhaQXATL0l-shrwRQoDCC_Oz-BrSZRxSCQi85UTMBXjAbcuwAD5b9WLDWHetzcec";
+var NOTIF_ICON="./ct-icon-192.png";
+var notifiedIds={};
+var pageStartAt=Date.now();
+function bellWanted(){try{return localStorage.getItem(BELLKEY)==="1";}catch(e){return false;}}
+function setBellWanted(v){try{if(v)localStorage.setItem(BELLKEY,"1");else localStorage.removeItem(BELLKEY);}catch(e){}}
+function notifPermission(){try{return (typeof Notification!=="undefined")?Notification.permission:"unsupported";}catch(e){return "unsupported";}}
+function bellReady(){return notifPermission()==="granted"&&bellWanted();}
+function paintBell(){
+  var b=$("bellBtn");if(!b)return;
+  var p=notifPermission();
+  var on=(p==="granted"&&bellWanted());
+  b.classList.toggle("on",on);
+  b.classList.toggle("blocked",p==="denied");
+  b.setAttribute("aria-pressed",on?"true":"false");
+  var label=on?L("التنبيهات مفعّلة","Notifications on")
+        :(p==="denied"?L("التنبيهات مقفولة من المتصفح","Notifications blocked by the browser")
+        :L("تشغيل التنبيهات","Turn on notifications"));
+  b.setAttribute("aria-label",label);
+  b.title=label;
+}
+function bellHint(){
+  var ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  return ios
+    ? L("الإشعارات مقفولة. على الآيفون: الإعدادات ← الإشعارات ← Creativity Team ← السماح. ولو الصفحة مش على الشاشة الرئيسية، ضيفها الأول من سفاري.","Notifications are blocked. On iPhone: Settings → Notifications → Creativity Team → Allow. If the page is not on the Home Screen, add it from Safari first.")
+    : L("الإشعارات مقفولة من المتصفح. اضغط أيقونة القفل جنب العنوان ← الإشعارات ← السماح، وبعدها أعد تحميل الصفحة.","Notifications are blocked. Open the padlock by the address → Notifications → Allow, then reload the page.");
+}
+function urlBase64ToUint8Array(s){
+  var pad="=".repeat((4-s.length%4)%4);
+  var b=(s+pad).replace(/-/g,"+").replace(/_/g,"/");
+  var raw=atob(b),out=new Uint8Array(raw.length);
+  for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+  return out;
+}
+async function savePushSubscription(sub){
+  try{
+    if(!db||!user)return false;
+    var j=(sub&&sub.toJSON)?sub.toJSON():{endpoint:sub&&sub.endpoint,keys:{}};
+    var id=String(j.endpoint||"").slice(-48).replace(/[^A-Za-z0-9_-]/g,"");
+    await db.collection(TEAM+"/pushsubs").doc(id).set({endpoint:j.endpoint,keys:j.keys||{},uid:user.uid,name:displayName(),at:stamp(),ua:String(navigator.userAgent).slice(0,140)});
+    return true;
+  }catch(e){return false;}
+}
+async function enablePush(){
+  try{
+    if(!PUSH_PUBLIC_KEY)return false;
+    if(!navigator.serviceWorker||!window.PushManager)return false;
+    var reg=await navigator.serviceWorker.ready;
+    var sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(PUSH_PUBLIC_KEY)});
+    return await savePushSubscription(sub);
+  }catch(e){return false;}
+}
+function toggleBell(){
+  var p=notifPermission();
+  if(p==="unsupported"){loud(L("المتصفح ده مش بيدعم الإشعارات.","This browser does not support notifications."));return;}
+  if(p==="denied"){loud(bellHint());return;}
+  if(p==="granted"){
+    var on=!bellWanted();
+    setBellWanted(on);paintBell();
+    if(on){enablePush();loud(L("التنبيهات اتفعّلت","Notifications are on"));}
+    else loud(L("التنبيهات اتقفلت","Notifications are off"));
+    return;
+  }
+  try{
+    Notification.requestPermission().then(function(res){
+      if(res==="granted"){setBellWanted(true);enablePush();loud(L("التنبيهات اتفعّلت","Notifications are on"));}
+      else if(res==="denied")loud(bellHint());
+      paintBell();
+    }).catch(function(){paintBell();});
+  }catch(e){loud(bellHint());}
+}
+async function showMessageNotification(pid,m){
+  var title=(m&&m.authorName)?m.authorName:L("رسالة جديدة","New message");
+  var body=(m&&m.text)?(m.text.length>140?m.text.slice(0,140)+"…":m.text):L("رسالة صوتية أو مرفق","Voice message or attachment");
+  var opts={body:body,icon:NOTIF_ICON,badge:NOTIF_ICON,tag:"ct-"+(pid||"team"),renotify:true,data:{pid:pid||null,url:location.href}};
+  try{
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+      var reg=await Promise.race([navigator.serviceWorker.ready,new Promise(function(res){setTimeout(function(){res(null);},1500);})]);
+      if(reg&&reg.showNotification){await reg.showNotification(title,opts);return true;}
+    }
+  }catch(e){}
+  try{ new Notification(title,opts); return true; }catch(e){ return false; }
+}
+function maybeNotify(pid,list){
+  try{
+    if(!bellReady()||!document.hidden||!list||!list.length)return;
+    for(var i=0;i<list.length;i++){
+      var m=list[i];
+      if(!m||!m.id||notifiedIds[m.id])continue;
+      notifiedIds[m.id]=1;
+      if(user&&m.authorUid===user.uid)continue;
+      var at=tsOf(m.createdAt);
+      if(at&&at<pageStartAt-5000)continue;
+      showMessageNotification(pid,m);
+    }
+  }catch(e){}
+}
 function FEEDKEY(pid){return "ct_feed_"+pid+"_v1";}
 function saveFeedCache(pid,rows){try{localStorage.setItem(FEEDKEY(pid),JSON.stringify(rows.slice(-30)));}catch(e){}}
 function readFeedCache(pid){try{var a=JSON.parse(localStorage.getItem(FEEDKEY(pid))||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
@@ -650,6 +750,7 @@ function watchProject(id){
   unsubMsgs=db.collection(TEAM+"/projects/"+id+"/messages").orderBy("createdAt","asc").limit(300)
     .onSnapshot(function(snap){
       cloudMsgs[id]=snap.docs.map(function(d){var v=d.data();v.id=d.id;return v;});
+      maybeNotify(id,cloudMsgs[id]);
       if(isRecording()){recDeferred=true;diag("snapshot-deferred");return;}
       diag("snapshot-render");
       if(view==="proj"&&current&&current.id===id){var fd=$("feed");if(fd)renderCloudFeed(fd);}
@@ -1229,7 +1330,7 @@ function hooks(){
   var _applyLang=applyLang;
   applyLang=function(){
     _applyLang();
-    paintChip();paintAuth();
+    paintChip();paintAuth();paintBell();
     var ab=$("attachBtn");if(ab)ab.setAttribute("aria-label",L("إرفاق ملف","Attach a file"));
     if(pendingAttachment)renderPendingFile();
     if(mode==="cloud"&&user&&view==="proj"&&current)renderCloudFeed($("feed"));
@@ -1330,6 +1431,18 @@ async function boot(){
     try{paintChip();paintComposer();}catch(e){}
   });
   buildAuthUI();accountChip();buildPill();addAttachButton();hooks();capInputs();paintComposer();paintBadges();injectEyeCSS();addEyeToggles(document);
+  (function(){
+    var bb=$("bellBtn");
+    if(bb&&!bb.__ctBound){bb.__ctBound=true;bb.addEventListener("click",function(ev){ev.preventDefault();toggleBell();});}
+    paintBell();
+    try{
+      if(navigator.serviceWorker)navigator.serviceWorker.addEventListener("message",function(e){
+        var d=e.data||{};
+        if(d&&d.type==="ct-open"&&d.pid){try{openProject(d.pid);}catch(err){}}
+      });
+    }catch(e){}
+    if(bellReady())enablePush();
+  })();
   try{
     if(!window.firebase){
       await loadScript(SDK+"firebase-app-compat.11.0.2.js");
@@ -1394,6 +1507,7 @@ try{window.__tsT=T;window.__tsReport=timingReport;window.__tsIdb=readFirebaseIdb
 /* v59 debug-only harness: drives the queue without a real session.
    Unreachable unless the page is opened with ?debug=1 or localStorage ct_debug=1. */
 window.__tsPaintCache=function(pid){return paintCachedFeed(pid);};
+window.__tsNotif=function(){return {perm:notifPermission(),wanted:bellWanted(),ready:bellReady()};};
 window.__tsSim=function(o){
   if(!window.__ctDbg)return {error:"debug off"};
   o=o||{};
@@ -1403,6 +1517,13 @@ window.__tsSim=function(o){
     if(!db)db={collection:function(){return {add:function(){return Promise.resolve();}};},doc:function(){return {get:function(){return Promise.resolve({});}};}};
     connState="online";
     try{paintChip();paintComposer();}catch(e){}
+  }
+  if(o.recv){
+    var pid0=o.recv.pid||((typeof current!=="undefined"&&current)?current.id:"masaahtna");
+    var mm={id:o.recv.id||("sim"+Date.now()),authorUid:o.recv.uid||"sim-other-uid",authorName:o.recv.name||"Muse",text:o.recv.text||"",createdAt:Date.now(),attachment:null};
+    (cloudMsgs[pid0]=cloudMsgs[pid0]||[]).push(mm);
+    maybeNotify(pid0,[mm]);
+    if(view==="proj"&&current&&current.id===pid0){var f=$("feed");if(f)renderCloudFeed(f);}
   }
   if(o.clearLog)window.__tsSendLog=[];
   flushPending();
