@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v61";
-var BUILD_ID="b61-1745";
+var BUILD="v62";
+var BUILD_ID="b62-0105";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
