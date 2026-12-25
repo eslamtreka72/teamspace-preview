@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v54";
-var BUILD_ID="b54-0532";
+var BUILD="v55";
+var BUILD_ID="b55-1200";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -31,6 +31,9 @@ var feedCache={};            // fileId -> objectURL
 var localFiles={};           // demo-mode attachments (this session)
 var pendingAttachment=null;
 var authBusy=false,authMode="signin",authOpen=false,authResolved=false;
+var T={start:0,sdk:0,auth:0,chip:0,data:0,token:0,sw:0,state:""};try{T.start=Math.round(performance.now());}catch(e){}
+var IDKEY="ct_identity_v1",cachedId=null;
+try{var _ci=localStorage.getItem(IDKEY);if(_ci)cachedId=JSON.parse(_ci);}catch(e){}
 
 function L(ar,en){return (typeof lang!=="undefined"&&lang==="en")?en:ar;}
 function $(id){return document.getElementById(id);}
@@ -223,9 +226,67 @@ function accountChip(){
   }
   paintChip();
 }
+var PENDKEY="ct_pending_v1";
+var pendingSends=(function(){try{var a=JSON.parse(localStorage.getItem(PENDKEY)||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}})();
+function savePending(){try{localStorage.setItem(PENDKEY,JSON.stringify(pendingSends));}catch(e){}}
+function dropPendingNodes(){
+  try{
+    var f=$("feed");if(!f)return;
+    var n=f.querySelectorAll("[data-pending]");
+    for(var i=0;i<n.length;i++){n[i].parentNode.removeChild(n[i]);}
+  }catch(e){}
+}
+async function flushPending(){
+  if(!authResolved||!pendingSends.length)return;
+  if(!user||!db||connState!=="online")return;
+  var list=pendingSends.slice();
+  for(var i=0;i<list.length;i++){
+    var it=list[i];
+    try{
+      await sendMessageCloud(it.text,it.pid,it.id);
+      pendingSends=pendingSends.filter(function(x){return x.id!==it.id;});
+      savePending();
+      try{
+        var f=$("feed");
+        if(f){var n=f.querySelector('[data-pending="'+it.id+'"]');if(n)n.parentNode.removeChild(n);f.scrollTop=f.scrollHeight;}
+      }catch(e){}
+    }catch(err){
+      toastError(err);
+      var c=(err&&err.code)||"";
+      if(c.indexOf("unavailable")>=0||c.indexOf("network")>=0||c.indexOf("deadline")>=0)probeConn();
+      break;   // keep this one and the rest queued; retried on reconnect
+    }
+  }
+}
+function timingReport(){
+  function s(ms){ if(!ms)return "—"; return (ms<1000? ms+" ms" : (Math.round(ms/100)/10)+" s"); }
+  var cache="—";
+  try{
+    var e=performance.getEntriesByType("resource").filter(function(r){return r.name.indexOf("firebase-")>=0;});
+    if(e.length){var z=e.filter(function(r){return r.transferSize===0;}).length;cache=z===e.length?"cached":(z?"partial":"network");}
+  }catch(err){}
+  var lines=[];
+  lines.push("build "+BUILD+" · "+BUILD_ID);
+  lines.push("page start   "+s(T.start||1));
+  lines.push("SDK ready    "+s(T.sdk)+"  ("+cache+")");
+  lines.push("auth fired   "+s(T.auth)+"  ("+(T.state||"—")+")");
+  lines.push("token refresh "+s(T.token));
+  lines.push("firestore    "+s(T.data));
+  lines.push("sw ready     "+s(T.sw));
+  lines.push("chip painted "+s(T.chip));
+  lines.push("conn "+connState+(connReason?" · "+connReason:""));
+  return lines.join("\n");
+}
 function paintChip(){
   var chip=$("accountChip");if(!chip)return;
   if(!authResolved){
+    if(cachedId&&cachedId.name){
+      chip.classList.add("on");
+      chip.innerHTML='<span class="account-dot"></span><span class="account-name"></span>';
+      chip.querySelector(".account-name").textContent=cachedId.name;
+      chip.setAttribute("aria-label",L("حسابك — بنتأكد من الجلسة","Your account — checking the session"));
+      return;
+    }
     chip.classList.remove("on");
     chip.innerHTML='<span class="account-name"></span>';
     chip.querySelector(".account-name").textContent="…";
@@ -257,6 +318,8 @@ function openAccountSheet(){
     '<p class="auth-note">'+L("ابعت المعرّف ده لميوز عشان يتحط في قواعد التيم.","Send this ID so it can be added to the team rules.")+'</p>'+
     '<p class="auth-note">'+L("الشات والأهداف بتتحفظ في تيم واحد ومشتركة مع الأعضاء التلاتة.","Chat and goals are stored once for the team and shared by all three members.")+'</p>'+
     '<p class="auth-note build-line" id="sheetBuild">'+L("الإصدار ","Build ")+BUILD+' · '+BUILD_ID+'</p>'+
+    '<button class="auth-note diag-toggle" id="diagToggle" type="button" style="background:none;border:0;padding:0;color:inherit;opacity:.7;text-align:start;cursor:pointer;font:inherit">'+L("ⓘ أرقام التحميل","ⓘ Load timings")+'</button>'+
+    '<pre class="auth-note" id="diagBox" dir="ltr" hidden style="white-space:pre-wrap;font-size:11.5px;line-height:1.5;margin:6px 0 0;opacity:.85"></pre>'+
     '<p class="auth-note" id="accountStatus"></p>'+
     '<div class="pw-box">'+
       '<div class="pw-title">'+L("تغيير كلمة المرور","Change password")+'</div>'+
@@ -272,6 +335,22 @@ function openAccountSheet(){
   card.querySelector("#accountEmail").textContent=user?user.email:"";
   var stEl=card.querySelector("#accountStatus");if(stEl)stEl.textContent=statusLine();
   injectEyeCSS();addEyeToggles(card);
+  var dg=card.querySelector("#diagToggle"),dbx=card.querySelector("#diagBox");
+  if(dg&&dbx){
+    dg.addEventListener("click",function(){
+      if(!dbx.hidden){dbx.hidden=true;return;}
+      dbx.textContent=timingReport();
+      dbx.hidden=false;
+    });
+    dbx.addEventListener("click",function(){
+      var txt=dbx.textContent||"";
+      var done=function(){loud(L("اتنسخ","Copied"));};
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done).catch(function(){
+        try{var r=document.createRange();r.selectNodeContents(dbx);var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);if(document.execCommand("copy"))done();}catch(e){}
+      });}
+      else{try{var r2=document.createRange();r2.selectNodeContents(dbx);var s2=window.getSelection();s2.removeAllRanges();s2.addRange(r2);if(document.execCommand("copy"))done();}catch(e){}}
+    });
+  }
   var uidEl=card.querySelector("#accountUid");uidEl.textContent=user?user.uid:"";
   card.querySelector("#accountUidCopy").addEventListener("click",function(){
     var uid=user?user.uid:"";if(!uid)return;
@@ -364,7 +443,9 @@ async function probeConn(){
   setConn("checking");
   try{
     await db.doc(TEAM).get();
+    try{if(!T.data)T.data=Math.round(performance.now());}catch(e){}
     setConn("online");
+    flushPending();
   }catch(e){
     var c=(e&&e.code)||"unknown";
     if(String(c).indexOf("permission-denied")>=0)setConn("denied",c);
@@ -430,11 +511,13 @@ function addGoalCloud(projectId,text){
     text:text,done:false,deleted:false,createdBy:user.uid,createdByName:displayName(),createdAt:stamp()
   });
 }
-function sendMessageCloud(text){
+function sendMessageCloud(text,pid,msgId){
   if(!db||!user) return Promise.reject({code:"unavailable"});
-  return db.collection(TEAM+"/projects/"+current.id+"/messages").add({
-    text:text,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:null
-  });
+  pid=pid||current.id;
+  var payload={text:text,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:null};
+  var col=db.collection(TEAM+"/projects/"+pid+"/messages");
+  if(msgId) return col.doc(msgId).set(payload);   // same id on retry: never a duplicate
+  return col.add(payload);
 }
 function fmtClock(v){
   var t=tsOf(v);if(!t)return L("الآن","now");
@@ -780,7 +863,25 @@ function hooks(){
   var _sendChatMessage=sendChatMessage;
   sendChatMessage=function(){
     if(!authResolved){
-      loud(L("ثانية واحدة — لسه بنتأكد من حسابك","One moment — still checking your account"));
+      var mi0=$("messageInput");
+      var t0=mi0?mi0.value.trim():"";
+      if(!t0||!current)return;
+      mi0.value="";mi0.dispatchEvent(new Event("input",{bubbles:true}));
+      var pid0=current.id;
+      var mid0="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+      pendingSends.push({id:mid0,pid:pid0,text:t0,at:Date.now()});
+      savePending();
+      var fd0=$("feed");
+      if(fd0){
+        var row=el("div","msg mine pending-msg");
+        var bub=el("div","bubble");
+        bub.textContent=t0;
+        row.appendChild(bub);
+        row.setAttribute("data-pending",mid0);
+        row.style.opacity=".55";
+        fd0.appendChild(row);
+        fd0.scrollTop=fd0.scrollHeight;
+      }
       return;
     }
     if(user&&current){
@@ -1025,6 +1126,7 @@ async function boot(){
     }
     if(!window.firebase||!firebase.initializeApp)throw new Error("sdk missing");
     firebase.initializeApp(FBCONFIG);
+    try{T.sdk=Math.round(performance.now());}catch(e){}
     fbauth=firebase.auth();fbstore=firebase.firestore();db=fbstore;
     try{fbstore.enablePersistence({synchronizeTabs:true}).catch(function(){});}catch(e){}
     mode="cloud";
@@ -1036,13 +1138,32 @@ async function boot(){
       else setAuthError(authErrorText(err));
     });
     paintComposer();
-    window.addEventListener("online",probeConn);
+    window.addEventListener("online",function(){probeConn();flushPending();});
     window.addEventListener("offline",function(){setConn("offline","browser offline");});
+    try{
+      fbauth.onIdTokenChanged(function(){
+        try{ if(T.auth&&!T.token&&(performance.now()-T.auth)>1000){T.token=Math.round(performance.now());} }catch(e){}
+      });
+    }catch(e){}
+    try{
+      if(navigator.serviceWorker){
+        if(navigator.serviceWorker.controller){T.sw=Math.round(performance.now());}
+        navigator.serviceWorker.ready.then(function(){ if(!T.sw)T.sw=Math.round(performance.now()); }).catch(function(){});
+      }
+    }catch(e){}
     fbauth.onAuthStateChanged(function(u){
+      try{if(!T.auth)T.auth=Math.round(performance.now());}catch(e){}
       authResolved=true;
+      T.state=u?"signed-in":"signed-out";
+      try{
+        if(u){localStorage.setItem(IDKEY,JSON.stringify({uid:u.uid,name:memberName(u)}));}
+        else{localStorage.removeItem(IDKEY);}
+      }catch(e){}
       onUser(u);
       if(u)probeConn();else setConn("local","no-user");
       paintComposer();
+      try{if(!T.chip)T.chip=Math.round(performance.now());}catch(e){}
+      flushPending();
       if(!u)maybePromptAuth();
     });
   }catch(e){
@@ -1050,5 +1171,6 @@ async function boot(){
   }
 }
 window.renderAttachmentInto=renderAttachment;
+try{window.__tsT=T;window.__tsReport=timingReport;}catch(e){}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
