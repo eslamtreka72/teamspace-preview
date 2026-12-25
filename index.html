@@ -45,7 +45,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v59 -->
+<!-- build v60 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -99,6 +99,17 @@ body{margin:0;font-family:"SF Pro Text","SF Pro Display","Segoe UI Variable","Se
 h1{margin:0;font-size:30px;font-weight:650;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .sub{opacity:.6;font-size:12.5px;margin-top:4px}
 .hright{display:flex;gap:8px;align-items:center;flex:0 0 auto}
+/* v60 bell */
+.bell-btn{position:relative;width:32px;height:32px;border-radius:16px;border:1px solid var(--stroke);background:rgba(255,255,255,.06);display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .2s var(--press),background .25s,border-color .25s}
+.bell-btn svg{width:16px;height:16px;fill:none;stroke:rgba(243,250,250,.8);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.bell-btn:active{transform:scale(.93)}
+.bell-btn .bell-dot{position:absolute;top:4px;inset-inline-end:4px;width:6px;height:6px;border-radius:50%;background:rgba(243,250,250,.28);transition:background .25s}
+.bell-btn.on{border-color:rgba(70,227,168,.5);background:rgba(70,227,168,.14)}
+.bell-btn.on svg{stroke:var(--accent)}
+.bell-btn.on .bell-dot{background:var(--accent);box-shadow:0 0 8px rgba(70,227,168,.9)}
+.bell-btn.blocked{opacity:.55}
+.bell-btn.blocked .bell-dot{background:#e2725b}
+@media(max-width:760px){.bell-btn{width:30px;height:30px;border-radius:15px}}
 .chip{height:30px;border-radius:15px;padding:0 12px;display:flex;align-items:center;gap:7px;font-size:12px;
   background:var(--glass);border:1px solid var(--stroke)}
 .chip i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
@@ -562,6 +573,7 @@ html.kb-open .composer{padding-bottom:8px}
       </div>
       <div class="hright">
         <button class="list-add" id="listAdd" type="button" hidden><span aria-hidden="true">+</span><span id="listAddLabel">مشروع جديد</span></button>
+        <button class="bell-btn" id="bellBtn" type="button" aria-label="تشغيل التنبيهات" aria-pressed="false" title="التنبيهات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a5.5 5.5 0 0 0-5.5 5.5v3.2c0 .9-.3 1.7-.9 2.4l-1 1.2c-.5.6-.1 1.6.7 1.6h13.4c.8 0 1.2-1 .7-1.6l-1-1.2c-.6-.7-.9-1.5-.9-2.4V8.5A5.5 5.5 0 0 0 12 3Z"/><path d="M9.8 18.5a2.3 2.3 0 0 0 4.4 0"/></svg><span class="bell-dot" aria-hidden="true"></span></button>
         <div class="demo" id="demo" hidden>معاينة · بيانات تجريبية</div>
         <div class="lang" id="lang" role="button" tabindex="0" aria-label="عربي / English">EN</div>
         <div class="chip person-chip"><img class="chip-avatar" src="avatar-eslam.jpg" alt=""><span>Eslam Ezz</span></div>
@@ -1646,7 +1658,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=59"></script>
+<script src="./cloud.js?v=60"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
