@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v51";
-var BUILD_ID="b51-1112";
+var BUILD="v52";
+var BUILD_ID="b52-0318";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -95,9 +95,8 @@ function buildAuthUI(){
   wrap.appendChild(card);document.body.appendChild(wrap);
   wrap.addEventListener("click",function(e){if(e.target===wrap)closeAuth();});
   $("authSubmit").addEventListener("click",submitAuth);
-  $("authSwitch").addEventListener("click",function(){
-    authMode=authMode==="signin"?"signup":"signin";paintAuth();
-  });
+  // Sign-up is closed on this page: the card only signs in existing accounts.
+  $("authSwitch").addEventListener("click",function(){ authMode="signin"; paintAuth(); });
   $("authGoogle").addEventListener("click",googleSignIn);
   $("authForgot").addEventListener("click",function(){
     authMode=authMode==="reset"?"signin":"reset";paintAuth();
@@ -112,7 +111,7 @@ function buildAuthUI(){
   $("authEmail").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("authPass").focus();}});
 }
 function paintAuth(){
-  var signup=authMode==="signup",reset=authMode==="reset";
+  var signup=false,reset=authMode==="reset";
   $("authTitle").textContent=reset?L("استعادة كلمة المرور","Reset password"):signup?L("إنشاء حساب","Create account"):L("تسجيل الدخول","Sign in");
   $("authSub").textContent=reset
     ? L("اكتب إيميلك وهنبعتلك رسالة فيها لينك تغيّر منه الباسورد.","Enter your email and we will send you a link to change your password.")
@@ -121,7 +120,7 @@ function paintAuth(){
   $("authSubmit").textContent=reset?L("ابعت لينك الاستعادة","Send reset link"):signup?L("إنشاء الحساب","Create account"):L("دخول","Sign in");
   $("authSwitchText").textContent=signup?L("عندك حساب؟","Have an account?"):L("مالكش حساب؟","No account yet?");
   $("authSwitch").textContent=signup?L("ادخل من هنا","Sign in"):L("اعمل حساب جديد","Create account");
-  $("authSwitch").parentNode.style.display=reset?"none":"";
+  $("authSwitch").parentNode.style.display="none";
   $("authPassWrap").style.display=reset?"none":"";
   $("authGoogle").style.display=reset?"none":"";
   var gd=document.querySelector(".auth-divider");if(gd)gd.style.display=reset?"none":"";
@@ -196,7 +195,7 @@ function submitAuth(){
   var pass=$("authPass").value||"";
   if(!email||!pass){setAuthError(errText({code:"missing-email"}));return;}
   authBusy=true;setAuthError("");$("authSubmit").disabled=true;
-  var p=authMode==="signup"?fbauth.createUserWithEmailAndPassword(email,pass):fbauth.signInWithEmailAndPassword(email,pass);
+  var p=fbauth.signInWithEmailAndPassword(email,pass);
   p.then(function(){authBusy=false;$("authSubmit").disabled=false;closeAuth();})
    .catch(function(err){authBusy=false;$("authSubmit").disabled=false;setAuthError(errText(err));});
 }

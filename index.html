@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v51 -->
+<!-- build v52 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -1131,7 +1131,7 @@ async function sendPendingClip(){
 /* ---------- list screens ---------- */
 const SECTION_META={
   home:{title:{ar:'عام',en:'General'}, sub:{ar:'مشاريعك ووصلت لغاية فين — الشات بيتفتح من تاب المشاريع',en:'Your projects and where each stands — open chats from the Projects tab'}},
-  work:{title:{ar:'شغل',en:'Work'}, sub:{ar:'دوس على مشروع يفتحلك الشات بتاعه',en:'Tap a project to open its own chat'}},
+  work:{title:{ar:'المشاريع',en:'Projects'}, sub:{ar:'دوس على مشروع يفتحلك الشات بتاعه',en:'Tap a project to open its own chat'}},
   decisions:{title:{ar:'قرارات',en:'Decisions'}, sub:{ar:'القرارات اللي خدناها في كل مشروع',en:'The decisions we took on each project'}},
   ideas:{title:{ar:'أفكار',en:'Ideas'}, sub:{ar:'اكتب فكرة وخلي لها شات لوحدها',en:'Create an idea and give it its own chat'}},
   trash:{title:{ar:'المحذوفات',en:'Deleted items'}, sub:{ar:'كل محذوف بيتحفظ هنا — دوس عليه ويرجع مكانه',en:'Everything deleted is kept here — tap an item to put it back'}}
@@ -1592,7 +1592,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=51"></script>
+<script src="./cloud.js?v=52"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
