@@ -2,6 +2,38 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<script>
+/* v59 — identity is read from this device's own record, synchronously, before any
+   stylesheet, SDK or promise runs. Nothing here touches IndexedDB or the network. */
+(function(){
+  var rec=null;
+  try{var raw=localStorage.getItem("ct_identity_v1");if(raw)rec=JSON.parse(raw);}catch(e){rec=null;}
+  window.__ctId=(rec&&rec.name)?{uid:rec.uid||"",name:rec.name}:null;
+  try{window.__ctDbg=(localStorage.getItem("ct_debug")==="1")||/[?&]debug=1/.test(location.search||"");}catch(e){window.__ctDbg=false;}
+  function paint(){
+    var right=document.querySelector(".hright");
+    if(!right)return false;
+    if(!window.__ctId)return true;
+    var chip=document.getElementById("accountChip");
+    if(!chip){
+      chip=document.createElement("button");
+      chip.id="accountChip";chip.type="button";chip.className="account-chip on";
+      right.insertBefore(chip,right.firstChild);
+    }
+    if(chip.querySelector(".account-name"))return true;
+    chip.innerHTML='<span class="account-dot"></span><span class="account-name"></span>';
+    chip.querySelector(".account-name").textContent=window.__ctId.name;
+    chip.setAttribute("aria-label",window.__ctId.name);
+    try{window.__ctEarlyPainted=Math.round(performance.now());}catch(e){}
+    return true;
+  }
+  try{
+    var mo=new MutationObserver(function(){ if(paint())mo.disconnect(); });
+    mo.observe(document.documentElement,{childList:true,subtree:true});
+    document.addEventListener("DOMContentLoaded",function(){ if(paint())mo.disconnect(); });
+  }catch(e){}
+})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Creativity Team | Preview</title>
 <meta name="application-name" content="Creativity Team">
@@ -13,7 +45,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v58 -->
+<!-- build v59 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -1614,7 +1646,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=58"></script>
+<script src="./cloud.js?v=59"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
