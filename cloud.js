@@ -39,9 +39,9 @@ if(!cachedId&&window.__ctId&&window.__ctId.name){cachedId={uid:window.__ctId.uid
 /* v59: the last thread each project showed, so the chat reads before Firebase answers */
 /* ---------- notifications (v60) ---------- */
 var BELLKEY="ct_bell_v1";
-var PUSH_PUBLIC_KEY="BM4pgGicqfuJIyPwbKPLnDFyhaQXATL0l-shrwRQoDCC_Oz-BrSZRxSCQi85UTMBXjAbcuwAD5b9WLDWHetzcec";
+var PUSH_PUBLIC_KEY="BFoJq7nb9AaBojOOFwf9ZXkO_wInXVVQonvU1jEwkT0s9GRt8e6xkyaNXOMXX3LoD9Ic01u84Qv50K-Y3kVUjTA";
 var NOTIF_ICON="./ct-icon-192.png";
-var PUSH_ENDPOINT="";            /* the deployed Worker URL, set once it exists */
+var PUSH_ENDPOINT="https://teamspace-push.eslamtreka4.workers.dev/notify";            /* the deployed Worker URL, set once it exists */
 var MAX_SUBS=5;
 var notifiedIds={};
 var pageStartAt=Date.now();
