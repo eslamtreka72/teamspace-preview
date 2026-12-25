@@ -11,10 +11,10 @@ var FBCONFIG={
   messagingSenderId:"1036327395624",
   appId:"1:1036327395624:web:0e99f1f1efab3ee626f01d"
 };
-var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
+var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v53";
-var BUILD_ID="b53-0500";
+var BUILD="v54";
+var BUILD_ID="b54-0532";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -1016,11 +1016,11 @@ async function boot(){
   buildAuthUI();accountChip();buildPill();addAttachButton();hooks();capInputs();paintComposer();paintBadges();injectEyeCSS();addEyeToggles(document);
   try{
     if(!window.firebase){
-      await loadScript(SDK+"firebase-app-compat.js");
+      await loadScript(SDK+"firebase-app-compat.11.0.2.js");
       try{
-        await Promise.all([loadScript(SDK+"firebase-auth-compat.js"),loadScript(SDK+"firebase-firestore-compat.js")]);
+        await Promise.all([loadScript(SDK+"firebase-auth-compat.11.0.2.js"),loadScript(SDK+"firebase-firestore-compat.11.0.2.js")]);
       }catch(e){
-        await Promise.all([loadScript(SDK+"firebase-auth-compat.js"),loadScript(SDK+"firebase-firestore-compat.js")]);
+        await Promise.all([loadScript(SDK+"firebase-auth-compat.11.0.2.js"),loadScript(SDK+"firebase-firestore-compat.11.0.2.js")]);
       }
     }
     if(!window.firebase||!firebase.initializeApp)throw new Error("sdk missing");
