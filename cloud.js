@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v56";
-var BUILD_ID="b56-1230";
+var BUILD="v57";
+var BUILD_ID="b57-1210";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -540,6 +540,7 @@ function onUser(u){
     if(view==="proj"&&current)watchProject(current.id);
   }else{
     mode="cloud";noteFor("local");
+    try{if(window.__releaseMic)window.__releaseMic();}catch(e){}
     unwatch();cloudGoals={};cloudMsgs={};
     if(view==="proj"&&current)renderProject();
   }
