@@ -1,4 +1,4 @@
-const CACHE_NAME='teamspace-shell-v57';
+const CACHE_NAME='teamspace-shell-v58';
 const APP_SHELL=['./','./index.html','./ct-wordmark.svg','./cloud.js','./manifest.webmanifest','./ct-icon-192.png','./ct-icon-512.png','./avatar-eslam.jpg','./instinct-logo.png','./muse-logo.png','./firebase-app-compat.11.0.2.js','./firebase-auth-compat.11.0.2.js','./firebase-firestore-compat.11.0.2.js'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting()));
