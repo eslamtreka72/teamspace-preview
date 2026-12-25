@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v55";
-var BUILD_ID="b55-1200";
+var BUILD="v56";
+var BUILD_ID="b56-1230";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -31,7 +31,8 @@ var feedCache={};            // fileId -> objectURL
 var localFiles={};           // demo-mode attachments (this session)
 var pendingAttachment=null;
 var authBusy=false,authMode="signin",authOpen=false,authResolved=false;
-var T={start:0,sdk:0,auth:0,chip:0,data:0,token:0,sw:0,state:""};try{T.start=Math.round(performance.now());}catch(e){}
+var T={start:0,sdk:0,auth:0,chip:0,data:0,token:0,sw:0,gnet:null,skew:null,state:""};
+var idbUser=null;try{T.start=Math.round(performance.now());}catch(e){}
 var IDKEY="ct_identity_v1",cachedId=null;
 try{var _ci=localStorage.getItem(IDKEY);if(_ci)cachedId=JSON.parse(_ci);}catch(e){}
 
@@ -226,6 +227,61 @@ function accountChip(){
   }
   paintChip();
 }
+function probeGoogleNet(){
+  try{
+    var t0=performance.now();
+    fetch("https://identitytoolkit.googleapis.com/",{mode:"no-cors",cache:"no-store"})
+      .then(function(){ if(T.gnet===null)T.gnet=Math.round(performance.now()-t0); })
+      .catch(function(){ if(T.gnet===null)T.gnet=-1; });
+  }catch(e){ T.gnet=-1; }
+}
+function probeClockSkew(){
+  try{
+    fetch("index.html?cb="+Date.now(),{cache:"no-store"}).then(function(r){
+      var d=r.headers&&r.headers.get?r.headers.get("Date"):null;
+      if(d){ var sv=Date.parse(d); if(!isNaN(sv))T.skew=Math.round((Date.now()-sv)/1000); }
+    }).catch(function(){});
+  }catch(e){}
+}
+function readFirebaseIdb(cb){
+  var done=false;
+  function finish(v){ if(done)return; done=true; cb(v); }
+  function openRead(){
+    var req;
+    try{ req=indexedDB.open("firebaseLocalStorageDb"); }catch(e){ finish(null); return; }
+    req.onerror=function(){ finish(null); };
+    req.onblocked=function(){ finish(null); };
+    req.onsuccess=function(){
+      var idb=req.result;
+      var closed=false;
+      function close(){ if(!closed){closed=true;try{idb.close();}catch(e){}} }
+      try{
+        if(!idb.objectStoreNames||!idb.objectStoreNames.contains("firebaseLocalStorage")){ close(); finish(null); return; }
+        var tx=idb.transaction("firebaseLocalStorage","readonly");
+        var st=tx.objectStore("firebaseLocalStorage");
+        var all=st.getAll();
+        all.onsuccess=function(){
+          var rows=all.result||[],hit=null;
+          for(var i=0;i<rows.length;i++){
+            var v=rows[i]&&rows[i].value;
+            if(v&&v.uid){hit={uid:v.uid,email:v.email||"",displayName:v.displayName||""};break;}
+          }
+          close(); finish(hit);
+        };
+        all.onerror=function(){ close(); finish(null); };
+        tx.oncomplete=function(){ close(); };
+      }catch(e){ close(); finish(null); }
+    };
+  }
+  try{
+    if(indexedDB.databases){
+      indexedDB.databases().then(function(list){
+        var exists=(list||[]).some(function(d){return d&&d.name==="firebaseLocalStorageDb";});
+        if(exists)openRead(); else finish(null);
+      }).catch(function(){ finish(null); });
+    }else{ openRead(); }
+  }catch(e){ finish(null); }
+}
 var PENDKEY="ct_pending_v1";
 var pendingSends=(function(){try{var a=JSON.parse(localStorage.getItem(PENDKEY)||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}})();
 function savePending(){try{localStorage.setItem(PENDKEY,JSON.stringify(pendingSends));}catch(e){}}
@@ -274,16 +330,22 @@ function timingReport(){
   lines.push("firestore    "+s(T.data));
   lines.push("sw ready     "+s(T.sw));
   lines.push("chip painted "+s(T.chip));
+  lines.push("شبكة جوجل    "+(T.gnet===null?"—":(T.gnet<0?"فشلت":s(T.gnet))));
+  lines.push("فرق الساعة   "+(T.skew===null?"—":((T.skew>0?"+":"")+T.skew+" ث")));
+  if(T.skew!==null&&Math.abs(T.skew)>=60){
+    lines.push("⚠ ساعة الجهاز "+(T.skew>0?"متقدمة":"متأخرة")+" "+Math.abs(T.skew)+" ث — ده لوحده يخلي فايربيز يجدد التوكن كل مرة");
+  }
   lines.push("conn "+connState+(connReason?" · "+connReason:""));
   return lines.join("\n");
 }
 function paintChip(){
   var chip=$("accountChip");if(!chip)return;
   if(!authResolved){
-    if(cachedId&&cachedId.name){
+    var early=idbUser?{name:(idbUser.displayName||idbUser.email||"")}:cachedId;
+    if(early&&early.name){
       chip.classList.add("on");
       chip.innerHTML='<span class="account-dot"></span><span class="account-name"></span>';
-      chip.querySelector(".account-name").textContent=cachedId.name;
+      chip.querySelector(".account-name").textContent=early.name;
       chip.setAttribute("aria-label",L("حسابك — بنتأكد من الجلسة","Your account — checking the session"));
       return;
     }
@@ -1089,18 +1151,19 @@ function addEyeToggles(root){
     })(inputs[i]);
   }
 }
-function readyForWrites(){ return authResolved && (!user || (!!db && connState==="online")); }
+function readyForWrites(){ return (authResolved||!!idbUser) && (!user || (!!db && connState==="online")); }
 function paintComposer(){
   var send=document.getElementById("sendMessage");
   if(!send)return;
   if(isRecording())return;
   var ok=readyForWrites();
+  var open=authResolved||!!idbUser;
   var mi=document.getElementById("messageInput");
-  if(mi){mi.disabled=!authResolved;mi.setAttribute("aria-disabled",authResolved?"false":"true");}
+  if(mi){mi.disabled=!open;mi.setAttribute("aria-disabled",open?"false":"true");}
   var mic=document.getElementById("startRecording");
-  if(mic){mic.disabled=!authResolved;mic.setAttribute("aria-disabled",authResolved?"false":"true");}
+  if(mic){mic.disabled=!open;mic.setAttribute("aria-disabled",open?"false":"true");}
   var at=document.getElementById("attachBtn");
-  if(at){at.disabled=!authResolved;at.setAttribute("aria-disabled",authResolved?"false":"true");}
+  if(at){at.disabled=!open;at.setAttribute("aria-disabled",open?"false":"true");}
   send.disabled=!ok;
   send.setAttribute("aria-disabled",ok?"false":"true");
   send.title=ok?"":(user&&connState==="denied"
@@ -1114,6 +1177,12 @@ function capInputs(){
   if(gi&&!gi.getAttribute("maxlength"))gi.setAttribute("maxlength","500");
 }
 async function boot(){
+  probeGoogleNet();probeClockSkew();
+  readFirebaseIdb(function(u){
+    if(!u)return;
+    idbUser=u;
+    try{paintChip();paintComposer();}catch(e){}
+  });
   buildAuthUI();accountChip();buildPill();addAttachButton();hooks();capInputs();paintComposer();paintBadges();injectEyeCSS();addEyeToggles(document);
   try{
     if(!window.firebase){
@@ -1159,6 +1228,8 @@ async function boot(){
         if(u){localStorage.setItem(IDKEY,JSON.stringify({uid:u.uid,name:memberName(u)}));}
         else{localStorage.removeItem(IDKEY);}
       }catch(e){}
+      if(!u)idbUser=null;
+      else if(idbUser&&u.uid!==idbUser.uid)idbUser={uid:u.uid,email:u.email||"",displayName:u.displayName||""};
       onUser(u);
       if(u)probeConn();else setConn("local","no-user");
       paintComposer();
@@ -1171,6 +1242,6 @@ async function boot(){
   }
 }
 window.renderAttachmentInto=renderAttachment;
-try{window.__tsT=T;window.__tsReport=timingReport;}catch(e){}
+try{window.__tsT=T;window.__tsReport=timingReport;window.__tsIdb=readFirebaseIdb;}catch(e){}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
