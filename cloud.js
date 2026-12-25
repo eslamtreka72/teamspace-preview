@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v58";
-var BUILD_ID="b58-1245";
+var BUILD="v59";
+var BUILD_ID="b59-1300";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -30,11 +30,34 @@ var unsubMsgs=null,unsubGoals=null,unsubMember=null;
 var feedCache={};            // fileId -> objectURL
 var localFiles={};           // demo-mode attachments (this session)
 var pendingAttachment=null;
-var authBusy=false,authMode="signin",authOpen=false,authResolved=false;
+var authBusy=false,authMode="signin",authOpen=false,authResolved=false,sawSignedIn=false;
 var T={start:0,sdk:0,auth:0,chip:0,chipEarly:0,data:0,token:0,sw:0,gnet:null,skew:null,listener:0,ifrCreate:null,ifrLoad:null,ifrErr:null,ifrSrc:"",idbStart:null,idbEnd:null,idbFound:null,idbKey:"",cacheHit:null,state:""};
 var idbUser=null;try{T.start=Math.round(performance.now());}catch(e){}
 var IDKEY="ct_identity_v1",cachedId=null;
 try{var _ci=localStorage.getItem(IDKEY);if(_ci)cachedId=JSON.parse(_ci);T.cacheHit=!!cachedId;}catch(e){T.cacheHit=false;}
+if(!cachedId&&window.__ctId&&window.__ctId.name){cachedId={uid:window.__ctId.uid||"",name:window.__ctId.name};T.cacheHit=true;}
+/* v59: the last thread each project showed, so the chat reads before Firebase answers */
+function FEEDKEY(pid){return "ct_feed_"+pid+"_v1";}
+function saveFeedCache(pid,rows){try{localStorage.setItem(FEEDKEY(pid),JSON.stringify(rows.slice(-30)));}catch(e){}}
+function readFeedCache(pid){try{var a=JSON.parse(localStorage.getItem(FEEDKEY(pid))||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
+function paintCachedFeed(pid){
+  var f=$("feed");if(!f||!pid)return false;
+  if(f.querySelector(".msg"))return false;
+  var rows=readFeedCache(pid);if(!rows.length)return false;
+  f.innerHTML="";
+  rows.forEach(function(r){
+    var wrap=el("div","msg "+(r.mine?"me":"agent"));
+    var memberId=memberForUid(r.uid,r.name);
+    var av=memberId?createAvatar(memberId,"av"):el("div","av",String(r.name||"?").slice(0,1).toUpperCase());
+    var holder=el("div");var b=el("div","bubble");
+    var nm=el("div","name",r.label||r.name||"—");nm.setAttribute("dir","auto");
+    b.appendChild(nm);
+    if(r.text){var tx=el("span");tx.setAttribute("dir","auto");tx.textContent=r.text;b.appendChild(tx);}
+    holder.appendChild(b);wrap.append(av,holder);f.appendChild(wrap);
+  });
+  f.scrollTop=f.scrollHeight;
+  return true;
+}
 
 function L(ar,en){return (typeof lang!=="undefined"&&lang==="en")?en:ar;}
 function $(id){return document.getElementById(id);}
@@ -221,8 +244,13 @@ function accountChip(){
     var right=document.querySelector(".hright");
     if(!right)return;
     right.insertBefore(chip,right.firstChild);
+  }
+  if(!chip.__ctBound){
+    chip.__ctBound=true;
     chip.addEventListener("click",function(){
-      if(user){openAccountSheet();}else{openAuth("signin");}
+      if(user){openAccountSheet();return;}
+      if(!authResolved&&(cachedId||idbUser)){loud(L("بنتأكد من جلستك…","Checking your session…"));return;}
+      openAuth("signin");
     });
   }
   paintChip();
@@ -335,9 +363,13 @@ function dropPendingNodes(){
     for(var i=0;i<n.length;i++){n[i].parentNode.removeChild(n[i]);}
   }catch(e){}
 }
+var flushBusy=false,pendingClips=[];
 async function flushPending(){
-  if(!authResolved||!pendingSends.length)return;
-  if(!user||!db||connState!=="online")return;
+  if(flushBusy)return;
+  if(!authResolved||!user||!db||connState!=="online")return;
+  if(!pendingSends.length&&!pendingClips.length)return;
+  flushBusy=true;
+  try{
   var list=pendingSends.slice();
   for(var i=0;i<list.length;i++){
     var it=list[i];
@@ -356,6 +388,15 @@ async function flushPending(){
       break;   // keep this one and the rest queued; retried on reconnect
     }
   }
+  var clips=pendingClips.slice();
+  for(var j=0;j<clips.length;j++){
+    var cj0=clips[j];
+    try{
+      await sendClipTo(cj0.pid,cj0.clip);
+      pendingClips=pendingClips.filter(function(x){return x!==cj0;});
+    }catch(err2){ toastError(err2); break; }
+  }
+  } finally { flushBusy=false; }
 }
 function timingReport(){
   function s(ms){ if(!ms)return "—"; return (ms<1000? ms+" ms" : (Math.round(ms/100)/10)+" s"); }
@@ -389,13 +430,13 @@ function timingReport(){
 function paintChip(){
   var chip=$("accountChip");if(!chip)return;
   if(!authResolved){
-    var early=idbUser?{name:(idbUser.displayName||idbUser.email||"")}:cachedId;
+    var early=cachedId||(idbUser?{name:(idbUser.displayName||idbUser.email||"")}:null);
     if(early&&early.name){
       chip.classList.add("on");
       chip.innerHTML='<span class="account-dot"></span><span class="account-name"></span>';
       chip.querySelector(".account-name").textContent=early.name;
       chip.setAttribute("aria-label",L("حسابك — بنتأكد من الجلسة","Your account — checking the session"));
-      try{if(!T.chipEarly)T.chipEarly=Math.round(performance.now());}catch(e){}
+      try{if(!T.chipEarly)T.chipEarly=Math.round(window.__ctEarlyPainted||performance.now());}catch(e){}
       return;
     }
     chip.classList.remove("on");
@@ -409,6 +450,11 @@ function paintChip(){
     chip.innerHTML='<span class="account-dot"></span><span class="account-name"></span>';
     chip.querySelector(".account-name").textContent=memberName(user);
     chip.setAttribute("aria-label",L("حسابك — اضغط للخروج","Your account — tap to sign out"));
+  }else if(cachedId&&!sawSignedIn){
+    chip.classList.add("on");
+    chip.innerHTML='<span class="account-dot"></span><span class="account-name"></span>';
+    chip.querySelector(".account-name").textContent=cachedId.name;
+    chip.setAttribute("aria-label",L("حسابك — بنتأكد من الجلسة","Your account — checking the session"));
   }else{
     chip.classList.remove("on");
     chip.innerHTML='<span class="account-name"></span>';
@@ -429,8 +475,8 @@ function openAccountSheet(){
     '<p class="auth-note">'+L("ابعت المعرّف ده لميوز عشان يتحط في قواعد التيم.","Send this ID so it can be added to the team rules.")+'</p>'+
     '<p class="auth-note">'+L("الشات والأهداف بتتحفظ في تيم واحد ومشتركة مع الأعضاء التلاتة.","Chat and goals are stored once for the team and shared by all three members.")+'</p>'+
     '<p class="auth-note build-line" id="sheetBuild">'+L("الإصدار ","Build ")+BUILD+' · '+BUILD_ID+'</p>'+
-    '<button class="auth-note diag-toggle" id="diagToggle" type="button" style="background:none;border:0;padding:0;color:inherit;opacity:.7;text-align:start;cursor:pointer;font:inherit">'+L("ⓘ أرقام التحميل","ⓘ Load timings")+'</button>'+
-    '<pre class="auth-note" id="diagBox" dir="ltr" hidden style="white-space:pre-wrap;font-size:11.5px;line-height:1.5;margin:6px 0 0;opacity:.85"></pre>'+
+    (window.__ctDbg?('<button class="auth-note diag-toggle" id="diagToggle" type="button" style="background:none;border:0;padding:0;color:inherit;opacity:.7;text-align:start;cursor:pointer;font:inherit">'+L("ⓘ أرقام التحميل","ⓘ Load timings")+'</button>'+
+    '<pre class="auth-note" id="diagBox" dir="ltr" hidden style="white-space:pre-wrap;font-size:11.5px;line-height:1.5;margin:6px 0 0;opacity:.85"></pre>'):'')+
     '<p class="auth-note" id="accountStatus"></p>'+
     '<div class="pw-box">'+
       '<div class="pw-title">'+L("تغيير كلمة المرور","Change password")+'</div>'+
@@ -623,7 +669,13 @@ function addGoalCloud(projectId,text){
     text:text,done:false,deleted:false,createdBy:user.uid,createdByName:displayName(),createdAt:stamp()
   });
 }
+async function sendClipTo(pid,clip){
+  var vref=await uploadAttachment({blob:clip.blob,name:"voice-"+Date.now().toString(36)+".webm",size:clip.blob.size,type:clip.mimeType||"audio/webm",isImage:false});
+  await db.collection(TEAM+"/projects/"+pid+"/messages").add({text:"",authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:vref});
+  return true;
+}
 function sendMessageCloud(text,pid,msgId){
+  if(window.__ctDbg&&typeof window.__tsSendOverride==="function")return window.__tsSendOverride(text,pid,msgId);
   if(!db||!user) return Promise.reject({code:"unavailable"});
   pid=pid||current.id;
   var payload={text:text,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:null};
@@ -694,6 +746,14 @@ function renderCloudFeed(feed){
     if(m.attachment)renderAttachment(b,m.attachment);
     holder.appendChild(b);wrap.append(av,holder);feed.appendChild(wrap);
   });
+  try{
+    var rowsC=list.slice(-30).map(function(m){
+      var mid1=memberForUid(m.authorUid,m.authorName);
+      return {uid:m.authorUid,name:m.authorName||"",text:m.text||"",mine:!!(user&&m.authorUid===user.uid),
+              label:(mid1?pick(MEMBERS[mid1].name):(m.authorName||"—"))+" · "+fmtClock(m.createdAt)};
+    });
+    saveFeedCache(current.id,rowsC);
+  }catch(e){}
   restorePlayback(feed,playing);
   feed.scrollTop=feed.scrollHeight;
   requestAnimationFrame(function(){feed.scrollTop=feed.scrollHeight;});
@@ -968,12 +1028,36 @@ function hooks(){
     try{
       var f0=$("feed");if(f0)f0.dataset.sig="";
       if(mode==="cloud"&&user&&current)renderCloudFeed(f0);
+      else if(current&&!user)paintCachedFeed(current.id);
       paintBanner();
     }catch(e){console.error(e);}
   };
   window.addEventListener("focus",paintComposer);
+  function queueOutgoing(text,pid){
+    var mid="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+    pendingSends.push({id:mid,pid:pid,text:text,at:Date.now()});
+    savePending();
+    var fd=$("feed");
+    if(fd){
+      var row=el("div","msg mine pending-msg");
+      var bub=el("div","bubble");bub.textContent=text;
+      row.appendChild(bub);row.setAttribute("data-pending",mid);row.style.opacity=".55";
+      fd.appendChild(row);fd.scrollTop=fd.scrollHeight;
+    }
+  }
   var _sendChatMessage=sendChatMessage;
   sendChatMessage=function(){
+    var miq=$("messageInput");
+    var txq=miq?miq.value.trim():"";
+    var readyQ=authResolved&&user&&db&&connState==="online";
+    var expectCloud=(!authResolved&&!!(cachedId||idbUser))||(authResolved&&!!user);
+    if(!readyQ&&expectCloud){
+      if(!txq||!current)return;
+      miq.value="";miq.dispatchEvent(new Event("input",{bubbles:true}));
+      queueOutgoing(txq,current.id);
+      if(authResolved&&user)probeConn();
+      return;
+    }
     if(!authResolved){
       var mi0=$("messageInput");
       var t0=mi0?mi0.value.trim():"";
@@ -1060,6 +1144,19 @@ function hooks(){
   };
   var _sendPendingClip=sendPendingClip;
   sendPendingClip=async function(){
+    var readyC=authResolved&&user&&db&&connState==="online";
+    if(pendingClip&&current&&!readyC&&(cachedId||idbUser)){
+      var c0=pendingClip;clearPendingClip();
+      pendingClips.push({pid:current.id,clip:c0});
+      var fc=$("feed");
+      if(fc){
+        var row0=el("div","msg mine pending-msg");var b0=el("div","bubble");
+        b0.textContent=L("رسالة صوتية — هتتبعت أول ما يتصل","Voice message — will send as soon as it connects");
+        row0.appendChild(b0);row0.style.opacity=".55";fc.appendChild(row0);fc.scrollTop=fc.scrollHeight;
+      }
+      loud(L("هتتبعت أول ما يتصل","Will send as soon as it connects"));
+      return;
+    }
     if(user&&current&&pendingClip){
       var clip=pendingClip;
       if(clip.blob&&clip.blob.size>MAX_FILE){loud(L("التسجيل أكبر من ٢ ميجا — سجّل مقطع أقصر","The recording is over 2 MB — record a shorter clip"));return;}
@@ -1156,6 +1253,7 @@ function addAttachButton(){
 }
 function maybePromptAuth(){
   if(!authResolved||authOpen||user)return;
+  if(cachedId)return;
   var dismissed=false;
   try{dismissed=localStorage.getItem(DISMISS_KEY)==="1";}catch(e){}
   if(dismissed)return;
@@ -1206,19 +1304,17 @@ function paintComposer(){
   var send=document.getElementById("sendMessage");
   if(!send)return;
   if(isRecording())return;
-  var ok=readyForWrites();
-  var open=authResolved||!!idbUser;
+  /* v59: nothing in the composer waits on Firebase — typing, recording and sending
+     are live from the first frame; a send that cannot reach the team is queued. */
   var mi=document.getElementById("messageInput");
-  if(mi){mi.disabled=!open;mi.setAttribute("aria-disabled",open?"false":"true");}
+  if(mi){mi.disabled=false;mi.setAttribute("aria-disabled","false");}
   var mic=document.getElementById("startRecording");
-  if(mic){mic.disabled=!open;mic.setAttribute("aria-disabled",open?"false":"true");}
+  if(mic){mic.disabled=false;mic.setAttribute("aria-disabled","false");}
   var at=document.getElementById("attachBtn");
-  if(at){at.disabled=!open;at.setAttribute("aria-disabled",open?"false":"true");}
-  send.disabled=!ok;
-  send.setAttribute("aria-disabled",ok?"false":"true");
-  send.title=ok?"":(user&&connState==="denied"
-    ? L("الحساب مش عضو في التيم","This account is not a team member")
-    : L("لسه بنجهز الاتصال — استنى ثانية","Still connecting — one moment"));
+  if(at){at.disabled=false;at.setAttribute("aria-disabled","false");}
+  send.disabled=false;
+  send.setAttribute("aria-disabled","false");
+  send.title=(user&&connState==="denied")?L("الحساب مش عضو في التيم","This account is not a team member"):"";
 }
 function capInputs(){
   var mi=document.getElementById("messageInput");
@@ -1272,12 +1368,13 @@ async function boot(){
     }catch(e){}
     try{T.listener=Math.round(performance.now());}catch(e){}
     fbauth.onAuthStateChanged(function(u){
+      var wasSignedIn=!!user;
       try{if(!T.auth)T.auth=Math.round(performance.now());}catch(e){}
       authResolved=true;
       T.state=u?"signed-in":"signed-out";
       try{
-        if(u){localStorage.setItem(IDKEY,JSON.stringify({uid:u.uid,name:memberName(u)}));}
-        else{localStorage.removeItem(IDKEY);}
+        if(u){sawSignedIn=true;cachedId={uid:u.uid,name:memberName(u)};localStorage.setItem(IDKEY,JSON.stringify({uid:u.uid,name:memberName(u)}));}
+        else if(sawSignedIn||wasSignedIn){cachedId=null;localStorage.removeItem(IDKEY);}
       }catch(e){}
       if(!u)idbUser=null;
       else if(idbUser&&u.uid!==idbUser.uid)idbUser={uid:u.uid,email:u.email||"",displayName:u.displayName||""};
@@ -1294,5 +1391,22 @@ async function boot(){
 }
 window.renderAttachmentInto=renderAttachment;
 try{window.__tsT=T;window.__tsReport=timingReport;window.__tsIdb=readFirebaseIdb;}catch(e){}
+/* v59 debug-only harness: drives the queue without a real session.
+   Unreachable unless the page is opened with ?debug=1 or localStorage ct_debug=1. */
+window.__tsPaintCache=function(pid){return paintCachedFeed(pid);};
+window.__tsSim=function(o){
+  if(!window.__ctDbg)return {error:"debug off"};
+  o=o||{};
+  if(o.auth){
+    authResolved=true;
+    user={uid:o.uid||"sim-uid",displayName:o.name||"Eslam Ezz",email:o.email||"sim@example.com"};
+    if(!db)db={collection:function(){return {add:function(){return Promise.resolve();}};},doc:function(){return {get:function(){return Promise.resolve({});}};}};
+    connState="online";
+    try{paintChip();paintComposer();}catch(e){}
+  }
+  if(o.clearLog)window.__tsSendLog=[];
+  flushPending();
+  return {queued:pendingSends.length,clips:pendingClips.length,ready:!!(authResolved&&user)};
+};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
