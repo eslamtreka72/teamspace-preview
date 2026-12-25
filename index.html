@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v56 -->
+<!-- build v57 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -1019,6 +1019,28 @@ function setRecordingUI(on){
   document.getElementById('recLabel').textContent=T('recording');
   if(!on)stopWaveLoop();
 }
+let micStream=null,micIdleTimer=null;
+async function acquireMic(){
+  if(micStream){
+    const live=micStream.getAudioTracks().some(t=>t.readyState==='live');
+    if(micStream.active&&live){ if(micIdleTimer){clearTimeout(micIdleTimer);micIdleTimer=null;} return micStream; }
+    micStream=null;
+  }
+  const s=await navigator.mediaDevices.getUserMedia({audio:true});
+  s.getAudioTracks().forEach(t=>{t.addEventListener('ended',()=>{ if(micStream===s)micStream=null; });});
+  micStream=s;
+  return s;
+}
+function releaseMic(){
+  if(micIdleTimer){clearTimeout(micIdleTimer);micIdleTimer=null;}
+  if(micStream){ try{micStream.getTracks().forEach(t=>t.stop());}catch(e){} micStream=null; }
+}
+function scheduleMicRelease(ms){
+  if(micIdleTimer)clearTimeout(micIdleTimer);
+  micIdleTimer=setTimeout(releaseMic,ms||20000);
+}
+window.__releaseMic=releaseMic;
+document.addEventListener('visibilitychange',function(){ if(document.hidden)scheduleMicRelease(10000); });
 async function startRecording(){
   if(recording)return;
   showRecordingStatus('');
@@ -1026,7 +1048,7 @@ async function startRecording(){
   if(pendingClip&&pendingClip.projectId===current.id){showRecordingStatus(T('pendingFirst'));return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==='undefined'){showRecordingStatus(T('micUnsupported'));return;}
   try{
-    recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    recordingStream=await acquireMic();
     let options={};
     if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/mp4'))options.mimeType='audio/mp4';
     else if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))options.mimeType='audio/webm;codecs=opus';
@@ -1056,7 +1078,7 @@ async function startRecording(){
     }catch(e){}
     if(waveReady)setTimeout(()=>{if(recording)startWaveLoop();},120);else startFallbackWave();
   }catch(error){
-    if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;
+    recordingStream=null;recorder=null;recording=false;scheduleMicRelease(20000);
     teardownAudio();setRecordingUI(false);
     const denied=error&&(error.name==='NotAllowedError'||error.name==='PermissionDeniedError'||error.name==='SecurityError');
     showRecordingStatus(denied?T('micDenied'):T('micError'));
@@ -1066,7 +1088,7 @@ function stopRecording(){if(recorder&&recording&&recorder.state!=='inactive'){tr
 window.__recState=function(){return {recording:recording,chunks:recordingChunks.length,elapsed:recording?Date.now()-recordingStartedAt:0,state:recorder?recorder.state:"none",chunkTimes:(window.__chunkTimes||[]).slice()};};
 async function finishRecording(){
   const target=recordingProjectId,durationMs=Math.max(0,Date.now()-recordingStartedAt),type=(recordingChunks[0]&&recordingChunks[0].type)||(recorder&&recorder.mimeType)||'audio/webm';
-  const chunks=recordingChunks;recordingChunks=[];if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;
+  const chunks=recordingChunks;recordingChunks=[];recordingStream=null;recorder=null;recording=false;scheduleMicRelease(20000);
   clearInterval(recordingTimer);recordingTimer=null;teardownAudio();setRecordingUI(false);
   document.getElementById('recTime').textContent='0:00';
   if(!chunks.length){showRecordingStatus(T('micError'));return;}
@@ -1592,7 +1614,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=56"></script>
+<script src="./cloud.js?v=57"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
