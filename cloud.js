@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
 var TEAM="teams/creativity";
-var BUILD="v52";
-var BUILD_ID="b52-0318";
+var BUILD="v53";
+var BUILD_ID="b53-0500";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -30,7 +30,7 @@ var unsubMsgs=null,unsubGoals=null,unsubMember=null;
 var feedCache={};            // fileId -> objectURL
 var localFiles={};           // demo-mode attachments (this session)
 var pendingAttachment=null;
-var authBusy=false,authMode="signin",authOpen=false;
+var authBusy=false,authMode="signin",authOpen=false,authResolved=false;
 
 function L(ar,en){return (typeof lang!=="undefined"&&lang==="en")?en:ar;}
 function $(id){return document.getElementById(id);}
@@ -225,6 +225,13 @@ function accountChip(){
 }
 function paintChip(){
   var chip=$("accountChip");if(!chip)return;
+  if(!authResolved){
+    chip.classList.remove("on");
+    chip.innerHTML='<span class="account-name"></span>';
+    chip.querySelector(".account-name").textContent="…";
+    chip.setAttribute("aria-label",L("بنجهز حسابك","Checking your account"));
+    return;
+  }
   if(user){
     chip.classList.add("on");
     chip.innerHTML='<span class="account-dot"></span><span class="account-name"></span>';
@@ -772,6 +779,10 @@ function hooks(){
   window.addEventListener("focus",paintComposer);
   var _sendChatMessage=sendChatMessage;
   sendChatMessage=function(){
+    if(!authResolved){
+      loud(L("ثانية واحدة — لسه بنتأكد من حسابك","One moment — still checking your account"));
+      return;
+    }
     if(user&&current){
       var input=$("messageInput");
       var text=input?input.value.trim():"";
@@ -931,7 +942,7 @@ function addAttachButton(){
   if(mic)box.insertBefore(btn,mic);else box.appendChild(btn);
 }
 function maybePromptAuth(){
-  if(authOpen||user)return;
+  if(!authResolved||authOpen||user)return;
   var dismissed=false;
   try{dismissed=localStorage.getItem(DISMISS_KEY)==="1";}catch(e){}
   if(dismissed)return;
@@ -977,12 +988,18 @@ function addEyeToggles(root){
     })(inputs[i]);
   }
 }
-function readyForWrites(){ return !user || (!!db && connState==="online"); }
+function readyForWrites(){ return authResolved && (!user || (!!db && connState==="online")); }
 function paintComposer(){
   var send=document.getElementById("sendMessage");
   if(!send)return;
   if(isRecording())return;
   var ok=readyForWrites();
+  var mi=document.getElementById("messageInput");
+  if(mi){mi.disabled=!authResolved;mi.setAttribute("aria-disabled",authResolved?"false":"true");}
+  var mic=document.getElementById("startRecording");
+  if(mic){mic.disabled=!authResolved;mic.setAttribute("aria-disabled",authResolved?"false":"true");}
+  var at=document.getElementById("attachBtn");
+  if(at){at.disabled=!authResolved;at.setAttribute("aria-disabled",authResolved?"false":"true");}
   send.disabled=!ok;
   send.setAttribute("aria-disabled",ok?"false":"true");
   send.title=ok?"":(user&&connState==="denied"
@@ -1000,8 +1017,11 @@ async function boot(){
   try{
     if(!window.firebase){
       await loadScript(SDK+"firebase-app-compat.js");
-      await loadScript(SDK+"firebase-auth-compat.js");
-      await loadScript(SDK+"firebase-firestore-compat.js");
+      try{
+        await Promise.all([loadScript(SDK+"firebase-auth-compat.js"),loadScript(SDK+"firebase-firestore-compat.js")]);
+      }catch(e){
+        await Promise.all([loadScript(SDK+"firebase-auth-compat.js"),loadScript(SDK+"firebase-firestore-compat.js")]);
+      }
     }
     if(!window.firebase||!firebase.initializeApp)throw new Error("sdk missing");
     firebase.initializeApp(FBCONFIG);
@@ -1019,6 +1039,7 @@ async function boot(){
     window.addEventListener("online",probeConn);
     window.addEventListener("offline",function(){setConn("offline","browser offline");});
     fbauth.onAuthStateChanged(function(u){
+      authResolved=true;
       onUser(u);
       if(u)probeConn();else setConn("local","no-user");
       paintComposer();
