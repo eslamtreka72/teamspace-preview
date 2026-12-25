@@ -11,10 +11,10 @@ var FBCONFIG={
   messagingSenderId:"1036327395624",
   appId:"1:1036327395624:web:0e99f1f1efab3ee626f01d"
 };
-var SDK="https://www.gstatic.com/firebasejs/11.0.2/";
+var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v41";
-var BUILD_ID="b41-2317";
+var BUILD="v54";
+var BUILD_ID="b54-0532";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -30,7 +30,7 @@ var unsubMsgs=null,unsubGoals=null,unsubMember=null;
 var feedCache={};            // fileId -> objectURL
 var localFiles={};           // demo-mode attachments (this session)
 var pendingAttachment=null;
-var authBusy=false,authMode="signin",authOpen=false;
+var authBusy=false,authMode="signin",authOpen=false,authResolved=false;
 
 function L(ar,en){return (typeof lang!=="undefined"&&lang==="en")?en:ar;}
 function $(id){return document.getElementById(id);}
@@ -95,9 +95,8 @@ function buildAuthUI(){
   wrap.appendChild(card);document.body.appendChild(wrap);
   wrap.addEventListener("click",function(e){if(e.target===wrap)closeAuth();});
   $("authSubmit").addEventListener("click",submitAuth);
-  $("authSwitch").addEventListener("click",function(){
-    authMode=authMode==="signin"?"signup":"signin";paintAuth();
-  });
+  // Sign-up is closed on this page: the card only signs in existing accounts.
+  $("authSwitch").addEventListener("click",function(){ authMode="signin"; paintAuth(); });
   $("authGoogle").addEventListener("click",googleSignIn);
   $("authForgot").addEventListener("click",function(){
     authMode=authMode==="reset"?"signin":"reset";paintAuth();
@@ -112,7 +111,7 @@ function buildAuthUI(){
   $("authEmail").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("authPass").focus();}});
 }
 function paintAuth(){
-  var signup=authMode==="signup",reset=authMode==="reset";
+  var signup=false,reset=authMode==="reset";
   $("authTitle").textContent=reset?L("استعادة كلمة المرور","Reset password"):signup?L("إنشاء حساب","Create account"):L("تسجيل الدخول","Sign in");
   $("authSub").textContent=reset
     ? L("اكتب إيميلك وهنبعتلك رسالة فيها لينك تغيّر منه الباسورد.","Enter your email and we will send you a link to change your password.")
@@ -121,7 +120,7 @@ function paintAuth(){
   $("authSubmit").textContent=reset?L("ابعت لينك الاستعادة","Send reset link"):signup?L("إنشاء الحساب","Create account"):L("دخول","Sign in");
   $("authSwitchText").textContent=signup?L("عندك حساب؟","Have an account?"):L("مالكش حساب؟","No account yet?");
   $("authSwitch").textContent=signup?L("ادخل من هنا","Sign in"):L("اعمل حساب جديد","Create account");
-  $("authSwitch").parentNode.style.display=reset?"none":"";
+  $("authSwitch").parentNode.style.display="none";
   $("authPassWrap").style.display=reset?"none":"";
   $("authGoogle").style.display=reset?"none":"";
   var gd=document.querySelector(".auth-divider");if(gd)gd.style.display=reset?"none":"";
@@ -196,7 +195,7 @@ function submitAuth(){
   var pass=$("authPass").value||"";
   if(!email||!pass){setAuthError(errText({code:"missing-email"}));return;}
   authBusy=true;setAuthError("");$("authSubmit").disabled=true;
-  var p=authMode==="signup"?fbauth.createUserWithEmailAndPassword(email,pass):fbauth.signInWithEmailAndPassword(email,pass);
+  var p=fbauth.signInWithEmailAndPassword(email,pass);
   p.then(function(){authBusy=false;$("authSubmit").disabled=false;closeAuth();})
    .catch(function(err){authBusy=false;$("authSubmit").disabled=false;setAuthError(errText(err));});
 }
@@ -226,6 +225,13 @@ function accountChip(){
 }
 function paintChip(){
   var chip=$("accountChip");if(!chip)return;
+  if(!authResolved){
+    chip.classList.remove("on");
+    chip.innerHTML='<span class="account-name"></span>';
+    chip.querySelector(".account-name").textContent="…";
+    chip.setAttribute("aria-label",L("بنجهز حسابك","Checking your account"));
+    return;
+  }
   if(user){
     chip.classList.add("on");
     chip.innerHTML='<span class="account-dot"></span><span class="account-name"></span>';
@@ -444,6 +450,22 @@ function feedSignature(){
 function capturePlayback(){ return null; }
 function restorePlayback(){ /* playback lives in audioPool and survives re-renders */ }
 function feedList(){return (cloudMsgs[current.id]||[]).concat(pendingCloudMsgs[current.id]||[]);}
+/* which team member wrote this message: by UID first, then by the name on the message */
+var MEMBER_BY_UID={
+  "RnD6wLIPLQcg3VyNbPZRBTUPGyO2":"eslam",
+  "addpSJzyTSYSl2pxTk1rn8kt4nF3":"eslam",
+  "AnEXalJYEpTTxGW3d0JAMs0gqcn1":"muse",
+  "ebqT2A0BHxbR77DSYHAGOqw7klZ2":"instinct"
+};
+function memberForUid(uid,name){
+  var id=MEMBER_BY_UID[uid];
+  if(id&&MEMBERS[id])return id;
+  var n=String(name||"").toLowerCase();
+  if(n.indexOf("muse")>=0)return "muse";
+  if(n.indexOf("instinct")>=0)return "instinct";
+  if(n.indexOf("eslam")>=0)return "eslam";
+  return "";
+}
 function renderCloudFeed(feed){
   var sig=feedSignature();
   var list0=cloudMsgs[current.id]||[];
@@ -464,11 +486,12 @@ function renderCloudFeed(feed){
   list.forEach(function(m){
     var mine=user&&m.authorUid===user.uid;
     var wrap=el("div","msg "+(mine?"me":"agent"));
-    var av=el("div","av",(m.authorName||"?").slice(0,1).toUpperCase());
-    av.title=m.authorName||"";
+    var memberId=memberForUid(m.authorUid,m.authorName);
+    var av=memberId?createAvatar(memberId,"av"):el("div","av",(m.authorName||"?").slice(0,1).toUpperCase());
+    if(!memberId)av.title=m.authorName||"";
     var holder=el("div");
     var b=el("div","bubble");
-    var nm=el("div","name",(m.authorName||"—")+" · "+fmtClock(m.createdAt));
+    var nm=el("div","name",(memberId?pick(MEMBERS[memberId].name):(m.authorName||"—"))+" · "+fmtClock(m.createdAt));
     if(m.pending)nm.textContent+=" · "+L("بيتبعت…","Sending…");
     nm.setAttribute("dir","auto");
     b.appendChild(nm);
@@ -756,6 +779,10 @@ function hooks(){
   window.addEventListener("focus",paintComposer);
   var _sendChatMessage=sendChatMessage;
   sendChatMessage=function(){
+    if(!authResolved){
+      loud(L("ثانية واحدة — لسه بنتأكد من حسابك","One moment — still checking your account"));
+      return;
+    }
     if(user&&current){
       var input=$("messageInput");
       var text=input?input.value.trim():"";
@@ -766,6 +793,7 @@ function hooks(){
         return;
       }
       input.value="";
+      input.dispatchEvent(new Event('input',{bubbles:true}));
       sendMessageCloud(text).then(function(){var f=$("feed");if(f)f.scrollTop=f.scrollHeight;})
         .catch(function(err){
           if(input)input.value=text;
@@ -914,7 +942,7 @@ function addAttachButton(){
   if(mic)box.insertBefore(btn,mic);else box.appendChild(btn);
 }
 function maybePromptAuth(){
-  if(authOpen||user)return;
+  if(!authResolved||authOpen||user)return;
   var dismissed=false;
   try{dismissed=localStorage.getItem(DISMISS_KEY)==="1";}catch(e){}
   if(dismissed)return;
@@ -960,12 +988,18 @@ function addEyeToggles(root){
     })(inputs[i]);
   }
 }
-function readyForWrites(){ return !user || (!!db && connState==="online"); }
+function readyForWrites(){ return authResolved && (!user || (!!db && connState==="online")); }
 function paintComposer(){
   var send=document.getElementById("sendMessage");
   if(!send)return;
   if(isRecording())return;
   var ok=readyForWrites();
+  var mi=document.getElementById("messageInput");
+  if(mi){mi.disabled=!authResolved;mi.setAttribute("aria-disabled",authResolved?"false":"true");}
+  var mic=document.getElementById("startRecording");
+  if(mic){mic.disabled=!authResolved;mic.setAttribute("aria-disabled",authResolved?"false":"true");}
+  var at=document.getElementById("attachBtn");
+  if(at){at.disabled=!authResolved;at.setAttribute("aria-disabled",authResolved?"false":"true");}
   send.disabled=!ok;
   send.setAttribute("aria-disabled",ok?"false":"true");
   send.title=ok?"":(user&&connState==="denied"
@@ -982,9 +1016,12 @@ async function boot(){
   buildAuthUI();accountChip();buildPill();addAttachButton();hooks();capInputs();paintComposer();paintBadges();injectEyeCSS();addEyeToggles(document);
   try{
     if(!window.firebase){
-      await loadScript(SDK+"firebase-app-compat.js");
-      await loadScript(SDK+"firebase-auth-compat.js");
-      await loadScript(SDK+"firebase-firestore-compat.js");
+      await loadScript(SDK+"firebase-app-compat.11.0.2.js");
+      try{
+        await Promise.all([loadScript(SDK+"firebase-auth-compat.11.0.2.js"),loadScript(SDK+"firebase-firestore-compat.11.0.2.js")]);
+      }catch(e){
+        await Promise.all([loadScript(SDK+"firebase-auth-compat.11.0.2.js"),loadScript(SDK+"firebase-firestore-compat.11.0.2.js")]);
+      }
     }
     if(!window.firebase||!firebase.initializeApp)throw new Error("sdk missing");
     firebase.initializeApp(FBCONFIG);
@@ -1002,6 +1039,7 @@ async function boot(){
     window.addEventListener("online",probeConn);
     window.addEventListener("offline",function(){setConn("offline","browser offline");});
     fbauth.onAuthStateChanged(function(u){
+      authResolved=true;
       onUser(u);
       if(u)probeConn();else setConn("local","no-user");
       paintComposer();

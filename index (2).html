@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v41 -->
+<!-- build v54 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -464,6 +464,42 @@ html{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
   .side{background:rgba(10,26,30,.74)}
   .card,.item,.mic,.send,.lang{transition:transform .18s var(--smooth),opacity .18s var(--smooth)}
 }
+/* single-screen paint: no stale view, no compositing ghosts on mobile */
+.view:not(.on){display:none!important}
+html,body{overscroll-behavior:none}
+#feed,#cards{overscroll-behavior:contain}
+@media(max-width:760px){
+  #glow,.blob{display:none!important}
+  .menu-scrim{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .card{transition:none}
+  .card:hover,.card:active{transform:none}
+}
+/* composer: roomy auto-growing writing box that fits the screen */
+.composer{box-sizing:border-box;width:100%;max-width:100%}
+.composer .box{box-sizing:border-box;width:100%;max-width:100%;height:auto;min-height:48px;align-items:flex-end;gap:6px;padding:6px;border-radius:24px}
+#messageInput{flex:1 1 auto;min-width:0;width:auto;box-sizing:border-box;resize:none;overflow-y:auto;max-height:124px;padding:7px 10px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:16px;line-height:1.35;opacity:1;-webkit-appearance:none;appearance:none}
+#messageInput::placeholder{color:var(--text);opacity:.5}
+.composer .mic,.composer .send{flex:0 0 auto;height:36px;min-height:36px;padding:0 12px}
+.composer .attach-btn{flex:0 0 36px;width:36px;padding:0}
+.composer .recbar{flex:1 1 auto;min-width:0}
+.app{height:var(--appH,100dvh)}
+html.kb-open .composer{padding-bottom:8px}
+@media(max-width:760px){
+  #startRecording{width:38px;padding:0}
+  #startRecording span{display:none}
+  .composer .send{padding:0 14px}
+}
+/* avatar photos in the real chat: the image is absolute, so the cell is the anchor */
+.msg .av{position:relative}
+.menu-scrim{background:rgba(3,11,15,.55);-webkit-backdrop-filter:none;backdrop-filter:none}
+.context-menu{background:linear-gradient(160deg,rgba(24,48,57,.98),rgba(11,27,33,.98));-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 54px rgba(0,0,0,.55)}
+.context-menu:before{display:none}
+.av,.cav{background-size:cover;background-position:center;background-repeat:no-repeat}
+.av.has-photo,.cav.has-photo{color:transparent}
+.av.has-photo,.cav.has-photo,.msg .av.has-photo{background-size:cover;background-position:center;background-repeat:no-repeat}
+.composer .box{flex-wrap:wrap}
+.composer textarea{flex:1 1 160px;min-width:min(160px,100%)}
+.composer .box>*:not(textarea){flex:0 0 auto}
 </style>
 </head>
 <body data-me="إسلام عز">
@@ -538,8 +574,8 @@ html{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
       <div class="composer">
         <div class="pending" id="pendingClip" hidden></div>
         <div class="box">
-          <input id="messageInput" class="ph" type="text" placeholder="اكتب رسالة…" aria-label="اكتب رسالة…" autocomplete="off" enterkeyhint="send">
-          <button class="mic" id="startRecording" type="button"><svg class="mic-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="12" rx="3"/><path d="M6.5 11.5v.5a5.5 5.5 0 0 0 11 0v-.5M12 17.5v3M9 20.5h6"/></svg><span data-i18n="voice">فويس</span></button>
+          <textarea id="messageInput" class="ph" rows="1" placeholder="اكتب رسالة…" aria-label="اكتب رسالة…" autocomplete="off" enterkeyhint="send"></textarea>
+          <button class="mic" id="startRecording" type="button" aria-label="فويس"><svg class="mic-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="12" rx="3"/><path d="M6.5 11.5v.5a5.5 5.5 0 0 0 11 0v-.5M12 17.5v3M9 20.5h6"/></svg><span data-i18n="voice">فويس</span></button>
           <div class="recbar" id="recBar">
             <span class="rec-dot"></span>
             <span class="rec-label" id="recLabel">جاري التسجيل</span>
@@ -609,7 +645,7 @@ const PROJECTS=[
    {who:'me',name:{ar:'إسلام عز',en:'Eslam Ezz'},av:'إ',text:{ar:'شورت النهاردة اترفع؟',en:"Is today's short up?"}},
    {who:'agent',name:{ar:'Instinct',en:'Instinct'},av:'I',text:{ar:'مرفوع خاص — مستني موافقتك قبل ما يبقى عام.',en:'Uploaded private — waiting for your OK before it goes public.'},status:{ar:'لسه ما اتشافتش',en:'Not seen yet'}}
   ]},
- {id:'quran', tag:'decisions',
+ {id:'quran', tag:'work',
   ar:'صفحة القرآن', en:'Quran page',
   arD:'٦ كليبات كل يوم، وجدولة بمواعيدك.', enD:'Six clips a day, scheduled at your times.',
   steps:[{ar:'الكليبات',en:'Clips',done:true},{ar:'الجدولة',en:'Scheduling',done:false}],
@@ -821,20 +857,28 @@ try{const savedLang=localStorage.getItem(LANG_KEY);if(savedLang==='ar'||savedLan
 let view='home', section='home', current=null, currentDec=null;
 const T=k=>dict[lang][k];
 const pick=(o)=>typeof o==='function'?o:o[lang]!==undefined?o[lang]:o.ar;
+const AVATAR_OK={};
+Object.values(MEMBERS).forEach(m=>{if(m.photo){const i=new Image();i.src=m.photo;}});
 function createAvatar(memberId,className,tagName='div'){
   const member=MEMBERS[memberId]||MEMBERS.instinct;
   const node=document.createElement(tagName);
   node.className=className;
-  node.textContent=member.initial;
   node.dataset.member=memberId;
   node.title=pick(member.name);
   node.setAttribute('aria-label',pick(member.name));
-  if(member.photo){
-    const image=document.createElement('img');
-    image.src=member.photo;
-    image.alt='';
-    image.addEventListener('error',()=>image.remove(),{once:true});
-    node.appendChild(image);
+  if(member.photo&&AVATAR_OK[member.photo]!==false){
+    node.classList.add('has-photo');
+    node.style.backgroundImage='url("'+member.photo+'")';
+    node.style.backgroundPosition='center';
+    node.style.backgroundRepeat='no-repeat';
+    if(AVATAR_OK[member.photo]===undefined){
+      const probe=new Image();
+      probe.onload=()=>{AVATAR_OK[member.photo]=true;};
+      probe.onerror=()=>{AVATAR_OK[member.photo]=false;document.querySelectorAll('[data-member="'+memberId+'"]').forEach(n=>{n.classList.remove('has-photo');n.style.backgroundImage='';n.style.backgroundPosition='';n.style.backgroundRepeat='';n.textContent=member.initial;});};
+      probe.src=member.photo;
+    }
+  }else{
+    node.textContent=member.initial;
   }
   return node;
 }
@@ -1087,7 +1131,7 @@ async function sendPendingClip(){
 /* ---------- list screens ---------- */
 const SECTION_META={
   home:{title:{ar:'عام',en:'General'}, sub:{ar:'مشاريعك ووصلت لغاية فين — الشات بيتفتح من تاب المشاريع',en:'Your projects and where each stands — open chats from the Projects tab'}},
-  work:{title:{ar:'شغل',en:'Work'}, sub:{ar:'دوس على مشروع يفتحلك الشات بتاعه',en:'Tap a project to open its own chat'}},
+  work:{title:{ar:'المشاريع',en:'Projects'}, sub:{ar:'دوس على مشروع يفتحلك الشات بتاعه',en:'Tap a project to open its own chat'}},
   decisions:{title:{ar:'قرارات',en:'Decisions'}, sub:{ar:'القرارات اللي خدناها في كل مشروع',en:'The decisions we took on each project'}},
   ideas:{title:{ar:'أفكار',en:'Ideas'}, sub:{ar:'اكتب فكرة وخلي لها شات لوحدها',en:'Create an idea and give it its own chat'}},
   trash:{title:{ar:'المحذوفات',en:'Deleted items'}, sub:{ar:'كل محذوف بيتحفظ هنا — دوس عليه ويرجع مكانه',en:'Everything deleted is kept here — tap an item to put it back'}}
@@ -1158,6 +1202,10 @@ function renderList(){
     const foot=document.createElement('div');foot.className='cfoot';const pctEl=document.createElement('span');pctEl.className='cpct';pctEl.textContent=pct+'%';const taskEl=document.createElement('span');taskEl.textContent=open?T('openTasks')(open):T('allDone');const stack=document.createElement('span');stack.className='cavs';stack.append(createAvatar('eslam','cav me','span'),createAvatar('instinct','cav ag','span'),createAvatar('muse','cav','span'));foot.append(pctEl,taskEl,stack);el.append(desc,bar,foot);attachCardMenu(el,p,()=>openProject(p.id));box.appendChild(el);
   });
   updateCounts();updateListAction();
+  // (v42) each tab keeps its own scroll position
+  const sk='ts.scroll.'+section;
+  try{const saved=localStorage.getItem(sk);box.scrollTop=saved===null?0:+saved;}catch(e){}
+  box.onscroll=()=>{try{localStorage.setItem(sk,box.scrollTop);}catch(e){}};
 }
 function updateListAction(){
   const button=document.getElementById('listAdd'),label=document.getElementById('listAddLabel');
@@ -1186,33 +1234,49 @@ function createEntry(){
   }
   closeCreate();section=kind==='idea'?'ideas':'work';view='list';current=null;currentDec=null;
   document.querySelectorAll('#nav .item').forEach(x=>x.classList.toggle('active',x.dataset.filter===section));
-  showView('list');renderSection();
   openProject(id);
 }
 
 /* ---------- project ---------- */
 function showView(name){
-  ['viewHome','viewProj','viewDec'].forEach(id=>document.getElementById(id).classList.remove('on'));
-  document.getElementById(idFor(name)).classList.add('on');
-  document.getElementById('back').classList.toggle('on', name!=='list');
+  var active=idFor(name);
+  ["viewHome","viewProj","viewDec"].forEach(id=>{
+    var el=document.getElementById(id), on=id===active;
+    el.classList.toggle("on",on);
+    el.hidden=!on;
+    el.setAttribute("aria-hidden",on?"false":"true");
+  });
+  document.getElementById("back").classList.toggle("on", name!=="list");
 }
 function idFor(name){ return name==='proj'?'viewProj':name==='dec'?'viewDec':'viewHome'; }
 
 function openProject(id){
-  current=PROJECTS.find(p=>p.id===id); if(!current) return;
-  if(typeof savePlace==='function')setTimeout(savePlace,0);
-  view='proj';document.getElementById('listAdd').hidden=true;showView('proj');
+  var p=PROJECTS.find(x=>x.id===id); if(!p) return;
+  cancelAnimationFrame(_navRaf);
+  current=p; currentDec=null; view="proj";
+  document.getElementById("listAdd").hidden=true;
   setGoalsOpen(false);
   renderProject();
-  requestAnimationFrame(()=>{const feed=document.getElementById('feed');if(feed) feed.scrollTop=feed.scrollHeight;});
+  showView("proj");
+  if(typeof resizeMessageInput==="function")resizeMessageInput();
+  var feed=document.getElementById("feed");
+  if(feed) feed.scrollTop=feed.scrollHeight;
+  if(typeof savePlace==="function")savePlace();
 }
 function openDecList(projectId){
-  currentDec=PROJECTS.find(p=>p.id===projectId); if(!currentDec) return;
-  view='dec';document.getElementById('listAdd').hidden=true;showView('dec');
+  var p=PROJECTS.find(x=>x.id===projectId); if(!p) return;
+  cancelAnimationFrame(_navRaf);
+  currentDec=p; view="dec";
+  document.getElementById("listAdd").hidden=true;
   renderDecision();
+  showView("dec");
 }
 function goBack(){
-  view='list'; current=null; currentDec=null; showView('list'); renderSection();
+  cancelAnimationFrame(_navRaf);
+  view="list"; current=null; currentDec=null;
+  renderSection();
+  showView("list");
+  if(typeof savePlace==="function")savePlace();
 }
 function renderSection(){
   if(!window.__placeDone){
@@ -1258,6 +1322,7 @@ function sendChatMessage(){
     return;
   }
   input.value='';
+  input.dispatchEvent(new Event('input',{bubbles:true}));
   renderProject();
   const nextInput=document.getElementById('messageInput');
   if(nextInput) nextInput.focus();
@@ -1339,8 +1404,8 @@ function renderProject(){
   [...(p.msgs||[]),...savedMessages].forEach(m=>{
     const wrap=document.createElement('div'); wrap.className='msg '+(m.who==='me'?'me':'agent');
     const av=createAvatar(memberForMessage(m),'av');
-    if(m.who==='agent'&&!m.blue){ av.style.background='linear-gradient(150deg,#7bf3c6,#35d698)'; av.style.color='#04261a'; }
-    if(m.blue){ av.style.background='rgba(124,200,255,.25)'; av.style.color='#7cc8ff'; }
+    if(m.who==='agent'&&!m.blue){ av.style.backgroundColor='#35d698'; av.style.color='#04261a'; }
+    if(m.blue){ av.style.backgroundColor='rgba(124,200,255,.25)'; av.style.color='#7cc8ff'; }
     const holder=document.createElement('div');
     const b=document.createElement('div'); b.className='bubble';
     const nm=document.createElement('div'); nm.className='name'; nm.setAttribute('dir','auto');
@@ -1372,9 +1437,9 @@ function renderProject(){
     wrap.append(av,holder);feed.appendChild(wrap);
   });
   feed.scrollTop=feed.scrollHeight;
-  requestAnimationFrame(()=>{feed.scrollTop=feed.scrollHeight;});
   renderPending();
   paintProgress();
+  if(typeof resizeMessageInput==="function")resizeMessageInput();
 }
 function paintProgress(){
   const p=current; if(!p) return;
@@ -1428,7 +1493,17 @@ document.getElementById('closeCreate').addEventListener('click',closeCreate);
 document.getElementById('cancelCreate').addEventListener('click',closeCreate);
 document.getElementById('saveCreate').addEventListener('click',createEntry);
 document.getElementById('createModal').addEventListener('click',event=>{if(event.target.id==='createModal')closeCreate();});
-document.addEventListener('pointerdown',event=>{if(!event.target.closest('#cardMenu'))hideCardMenu();},true);
+var swallowNextClick=false;
+document.addEventListener('pointerdown',event=>{
+  if(!event.target.closest('#cardMenu')){
+    const menu=document.getElementById('cardMenu');
+    if(menu&&!menu.hidden){swallowNextClick=true;setTimeout(()=>{swallowNextClick=false;},700);}
+    hideCardMenu();
+  }
+},true);
+document.addEventListener('click',event=>{
+  if(swallowNextClick){swallowNextClick=false;event.preventDefault();event.stopPropagation();}
+},true);
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){hideCardMenu();if(editingId)finishInlineRename(editingId,false);}});
 document.getElementById('createText').addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();createEntry();}});
 var _navRaf=0;
@@ -1451,27 +1526,48 @@ function restorePlace(){
   renderSection();
 }
 function goToSection(filter){
-  var target=filter==='all'?'home':filter;
-  if(view==='list'&&section===target&&!current&&!currentDec)return;
-  document.querySelectorAll('#nav .item').forEach(x=>x.classList.toggle('active',x.dataset.filter===filter));
+  var target=filter==="all"?"home":filter;
+  if(view==="list"&&section===target&&!current&&!currentDec)return;
+  cancelAnimationFrame(_navRaf);
+  document.querySelectorAll("#nav .item").forEach(x=>x.classList.toggle("active",x.dataset.filter===filter));
   if(recording)stopRecording();
   section=target;
   hideCardMenu();hideToast();
-  view='list'; current=null; currentDec=null;
-  showView('list');
+  view="list"; current=null; currentDec=null;
+  renderSection();
+  showView("list");
   savePlace();
-  cancelAnimationFrame(_navRaf);
-  _navRaf=requestAnimationFrame(()=>renderSection());
 }
 document.querySelectorAll('#nav .item').forEach(it=>it.addEventListener('click',()=>goToSection(it.dataset.filter)));
 
 document.getElementById('sendMessage').addEventListener('click',()=>sendChatMessage());
+function resizeMessageInput(){
+  const input=document.getElementById('messageInput');
+  if(!input) return;
+  input.style.height='auto';
+  input.style.height=Math.min(input.scrollHeight,124)+'px';
+}
+document.addEventListener('input',event=>{
+  if(event.target&&event.target.id==='messageInput') resizeMessageInput();
+});
 document.getElementById('messageInput').addEventListener('keydown',event=>{
-  if(event.key==='Enter'){
+  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
     event.preventDefault();
     sendChatMessage();
   }
 });
+resizeMessageInput();
+if(window.visualViewport){
+  const vv=window.visualViewport;
+  const syncKeyboard=()=>{
+    const kb=window.innerHeight-vv.height>80;
+    document.documentElement.classList.toggle('kb-open',kb);
+    if(kb) document.documentElement.style.setProperty('--appH',vv.height+'px');
+    else document.documentElement.style.removeProperty('--appH');
+  };
+  vv.addEventListener('resize',syncKeyboard);
+  syncKeyboard();
+}
 
 /* ---------- glow: behind content, stops when idle, off with reduced motion ---------- */
 (function(){
@@ -1496,7 +1592,7 @@ document.getElementById('messageInput').addEventListener('keydown',event=>{
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=41"></script>
+<script src="./cloud.js?v=54"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
