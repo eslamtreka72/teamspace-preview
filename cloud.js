@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v72";
-var BUILD_ID="b72-hotfix-1735";
+var BUILD="v73";
+var BUILD_ID="b73-hotfix-1737";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -925,11 +925,11 @@ function watchProject(id){
   unwatch();
   unsubMsgs=db.collection(TEAM+"/projects/"+id+"/messages").orderBy("createdAt","desc").limit(300)
     .onSnapshot(function(snap){
-      snap=snap.docs.slice().reverse();
+      var docs=snap.docs.slice().reverse();
       /* v69: the goals collection is read-only for clients, so a template goal
          removal travels as a marker message in the project chat and is hidden here. */
       var keep=[],tids=[];
-      snap.docs.forEach(function(d){
+      docs.forEach(function(d){
         var v=d.data();v.id=d.id;
         var tx=String(v.text||"");
         if(tx.indexOf(TPL_MARK)===0){tids.push(tx.slice(TPL_MARK.length));return;}
