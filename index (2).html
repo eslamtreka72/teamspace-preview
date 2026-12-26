@@ -2,6 +2,38 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<script>
+/* v59 — identity is read from this device's own record, synchronously, before any
+   stylesheet, SDK or promise runs. Nothing here touches IndexedDB or the network. */
+(function(){
+  var rec=null;
+  try{var raw=localStorage.getItem("ct_identity_v1");if(raw)rec=JSON.parse(raw);}catch(e){rec=null;}
+  window.__ctId=(rec&&rec.name)?{uid:rec.uid||"",name:rec.name}:null;
+  try{window.__ctDbg=(localStorage.getItem("ct_debug")==="1")||/[?&]debug=1/.test(location.search||"");}catch(e){window.__ctDbg=false;}
+  function paint(){
+    var right=document.querySelector(".hright");
+    if(!right)return false;
+    if(!window.__ctId)return true;
+    var chip=document.getElementById("accountChip");
+    if(!chip){
+      chip=document.createElement("button");
+      chip.id="accountChip";chip.type="button";chip.className="account-chip on";
+      right.insertBefore(chip,right.firstChild);
+    }
+    if(chip.querySelector(".account-name"))return true;
+    chip.innerHTML='<span class="account-dot"></span><span class="account-name"></span>';
+    chip.querySelector(".account-name").textContent=window.__ctId.name;
+    chip.setAttribute("aria-label",window.__ctId.name);
+    try{window.__ctEarlyPainted=Math.round(performance.now());}catch(e){}
+    return true;
+  }
+  try{
+    var mo=new MutationObserver(function(){ if(paint())mo.disconnect(); });
+    mo.observe(document.documentElement,{childList:true,subtree:true});
+    document.addEventListener("DOMContentLoaded",function(){ if(paint())mo.disconnect(); });
+  }catch(e){}
+})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Creativity Team | Preview</title>
 <meta name="application-name" content="Creativity Team">
@@ -13,7 +45,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./ct-icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./ct-icon-192.png">
-<!-- build v54 -->
+<!-- build v62 -->
 <style>
 :root{
   --accent:#46e3a8; --blue:#7cc8ff; --text:#f3fafa;
@@ -67,6 +99,17 @@ body{margin:0;font-family:"SF Pro Text","SF Pro Display","Segoe UI Variable","Se
 h1{margin:0;font-size:30px;font-weight:650;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .sub{opacity:.6;font-size:12.5px;margin-top:4px}
 .hright{display:flex;gap:8px;align-items:center;flex:0 0 auto}
+/* v60 bell */
+.bell-btn{position:relative;width:32px;height:32px;border-radius:16px;border:1px solid var(--stroke);background:rgba(255,255,255,.06);display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .2s var(--press),background .25s,border-color .25s}
+.bell-btn svg{width:16px;height:16px;fill:none;stroke:rgba(243,250,250,.8);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.bell-btn:active{transform:scale(.93)}
+.bell-btn .bell-dot{position:absolute;top:4px;inset-inline-end:4px;width:6px;height:6px;border-radius:50%;background:rgba(243,250,250,.28);transition:background .25s}
+.bell-btn.on{border-color:rgba(70,227,168,.5);background:rgba(70,227,168,.14)}
+.bell-btn.on svg{stroke:var(--accent)}
+.bell-btn.on .bell-dot{background:var(--accent);box-shadow:0 0 8px rgba(70,227,168,.9)}
+.bell-btn.blocked{opacity:.55}
+.bell-btn.blocked .bell-dot{background:#e2725b}
+@media(max-width:760px){.bell-btn{width:30px;height:30px;border-radius:15px}}
 .chip{height:30px;border-radius:15px;padding:0 12px;display:flex;align-items:center;gap:7px;font-size:12px;
   background:var(--glass);border:1px solid var(--stroke)}
 .chip i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:block}
@@ -530,6 +573,7 @@ html.kb-open .composer{padding-bottom:8px}
       </div>
       <div class="hright">
         <button class="list-add" id="listAdd" type="button" hidden><span aria-hidden="true">+</span><span id="listAddLabel">مشروع جديد</span></button>
+        <button class="bell-btn" id="bellBtn" type="button" aria-label="تشغيل التنبيهات" aria-pressed="false" title="التنبيهات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a5.5 5.5 0 0 0-5.5 5.5v3.2c0 .9-.3 1.7-.9 2.4l-1 1.2c-.5.6-.1 1.6.7 1.6h13.4c.8 0 1.2-1 .7-1.6l-1-1.2c-.6-.7-.9-1.5-.9-2.4V8.5A5.5 5.5 0 0 0 12 3Z"/><path d="M9.8 18.5a2.3 2.3 0 0 0 4.4 0"/></svg><span class="bell-dot" aria-hidden="true"></span></button>
         <div class="demo" id="demo" hidden>معاينة · بيانات تجريبية</div>
         <div class="lang" id="lang" role="button" tabindex="0" aria-label="عربي / English">EN</div>
         <div class="chip person-chip"><img class="chip-avatar" src="avatar-eslam.jpg" alt=""><span>Eslam Ezz</span></div>
@@ -1019,6 +1063,28 @@ function setRecordingUI(on){
   document.getElementById('recLabel').textContent=T('recording');
   if(!on)stopWaveLoop();
 }
+let micStream=null,micIdleTimer=null;
+async function acquireMic(){
+  if(micStream){
+    const live=micStream.getAudioTracks().some(t=>t.readyState==='live');
+    if(micStream.active&&live){ if(micIdleTimer){clearTimeout(micIdleTimer);micIdleTimer=null;} return micStream; }
+    micStream=null;
+  }
+  const s=await navigator.mediaDevices.getUserMedia({audio:true});
+  s.getAudioTracks().forEach(t=>{t.addEventListener('ended',()=>{ if(micStream===s)micStream=null; });});
+  micStream=s;
+  return s;
+}
+function releaseMic(){
+  if(micIdleTimer){clearTimeout(micIdleTimer);micIdleTimer=null;}
+  if(micStream){ try{micStream.getTracks().forEach(t=>t.stop());}catch(e){} micStream=null; }
+}
+function scheduleMicRelease(ms){
+  if(micIdleTimer)clearTimeout(micIdleTimer);
+  micIdleTimer=setTimeout(releaseMic,ms||20000);
+}
+window.__releaseMic=releaseMic;
+document.addEventListener('visibilitychange',function(){ if(document.hidden)scheduleMicRelease(10000); });
 async function startRecording(){
   if(recording)return;
   showRecordingStatus('');
@@ -1026,7 +1092,7 @@ async function startRecording(){
   if(pendingClip&&pendingClip.projectId===current.id){showRecordingStatus(T('pendingFirst'));return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==='undefined'){showRecordingStatus(T('micUnsupported'));return;}
   try{
-    recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    recordingStream=await acquireMic();
     let options={};
     if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/mp4'))options.mimeType='audio/mp4';
     else if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))options.mimeType='audio/webm;codecs=opus';
@@ -1056,7 +1122,7 @@ async function startRecording(){
     }catch(e){}
     if(waveReady)setTimeout(()=>{if(recording)startWaveLoop();},120);else startFallbackWave();
   }catch(error){
-    if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;
+    recordingStream=null;recorder=null;recording=false;scheduleMicRelease(20000);
     teardownAudio();setRecordingUI(false);
     const denied=error&&(error.name==='NotAllowedError'||error.name==='PermissionDeniedError'||error.name==='SecurityError');
     showRecordingStatus(denied?T('micDenied'):T('micError'));
@@ -1066,7 +1132,7 @@ function stopRecording(){if(recorder&&recording&&recorder.state!=='inactive'){tr
 window.__recState=function(){return {recording:recording,chunks:recordingChunks.length,elapsed:recording?Date.now()-recordingStartedAt:0,state:recorder?recorder.state:"none",chunkTimes:(window.__chunkTimes||[]).slice()};};
 async function finishRecording(){
   const target=recordingProjectId,durationMs=Math.max(0,Date.now()-recordingStartedAt),type=(recordingChunks[0]&&recordingChunks[0].type)||(recorder&&recorder.mimeType)||'audio/webm';
-  const chunks=recordingChunks;recordingChunks=[];if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;recorder=null;recording=false;
+  const chunks=recordingChunks;recordingChunks=[];recordingStream=null;recorder=null;recording=false;scheduleMicRelease(20000);
   clearInterval(recordingTimer);recordingTimer=null;teardownAudio();setRecordingUI(false);
   document.getElementById('recTime').textContent='0:00';
   if(!chunks.length){showRecordingStatus(T('micError'));return;}
@@ -1551,10 +1617,21 @@ document.addEventListener('input',event=>{
   if(event.target&&event.target.id==='messageInput') resizeMessageInput();
 });
 document.getElementById('messageInput').addEventListener('keydown',event=>{
-  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
+  /* v68: only a plain Enter sends. Shift/Alt/Ctrl/Cmd+Enter insert a line break,
+     which the browser does not do on its own for Alt/Ctrl/Cmd — so we insert it. */
+  if(event.key!=='Enter'||event.isComposing)return;
+  if(event.shiftKey||event.altKey||event.ctrlKey||event.metaKey){
     event.preventDefault();
-    sendChatMessage();
+    const ta=event.target;
+    const start=typeof ta.selectionStart==='number'?ta.selectionStart:ta.value.length;
+    const end=typeof ta.selectionEnd==='number'?ta.selectionEnd:ta.value.length;
+    ta.value=ta.value.slice(0,start)+"\n"+ta.value.slice(end);
+    ta.selectionStart=ta.selectionEnd=start+1;
+    ta.dispatchEvent(new Event('input',{bubbles:true}));
+    return;
   }
+  event.preventDefault();
+  sendChatMessage();
 });
 resizeMessageInput();
 if(window.visualViewport){
@@ -1592,7 +1669,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=54"></script>
+<script src="./cloud.js?v=68"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
