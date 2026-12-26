@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v64";
-var BUILD_ID="b64-1445";
+var BUILD="v65";
+var BUILD_ID="b65-1445";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -325,9 +325,32 @@ function authErrorText(err){
     return L("مش قادرين نوصل لفايربيز — جرّب تاني.","Cannot reach Firebase — try again.");
   return errText(err);
 }
-function googleSignIn(){
+/* v65: "cannot reach Firebase" used to mean "the SDK has not finished loading yet".
+   Wait for it, and load it again if it really is missing, before reporting a problem. */
+async function ensureAuth(){
+  if(fbauth)return fbauth;
+  try{
+    if(!window.firebase){
+      await loadScript(SDK+"firebase-app-compat.11.0.2.js");
+      await Promise.all([loadScript(SDK+"firebase-auth-compat.11.0.2.js"),loadScript(SDK+"firebase-firestore-compat.11.0.2.js")]);
+    }
+    if(!window.firebase||!firebase.initializeApp)return null;
+    try{ if(!firebase.apps||!firebase.apps.length)firebase.initializeApp(FBCONFIG); }catch(e){}
+    fbauth=firebase.auth();
+    if(!db){try{fbstore=firebase.firestore();db=fbstore;}catch(e){}}
+    return fbauth;
+  }catch(e){
+    try{console.warn("[teamspace] auth retry failed:",e&&e.message);}catch(e2){}
+    return null;
+  }
+}
+function authNotLoaded(){return L("مكتبة فايربيز مش اتحملت على الصفحة دي — حدّث الصفحة وجرّب تاني.","Firebase did not load on this page — reload it and try again.");}
+async function googleSignIn(){
   if(authBusy)return;
-  if(mode==="local"||!fbauth){setAuthError(L("مش قادرين نوصل لفايربيز دلوقتي.","Firebase is unreachable right now."));return;}
+  if(!fbauth){
+    setAuthError(L("بنجهز الاتصال بفايربيز…","Connecting to Firebase…"));
+    if(!await ensureAuth()){setAuthError(authNotLoaded());return;}
+  }
   if(!window.firebase||!firebase.auth.GoogleAuthProvider){setAuthError(L("الدخول بجوجل مش متاح دلوقتي.","Google sign-in is unavailable right now."));return;}
   authBusy=true;setAuthError("");$("authInfo").textContent="";
   var provider=new firebase.auth.GoogleAuthProvider();
@@ -346,32 +369,47 @@ function googleSignIn(){
     else setAuthError(authErrorText(err));
   });
 }
-function submitReset(){
+async function submitReset(){
   if(authBusy)return;
-  if(mode==="local"||!fbauth){setAuthError(L("مش قادرين نوصل لفايربيز دلوقتي.","Firebase is unreachable right now."));return;}
   var email=($("authEmail").value||"").trim();
   if(!email){setAuthError(L("اكتب الإيميل الأول.","Enter your email first."));return;}
   authBusy=true;setAuthError("");$("authInfo").textContent="";
   var btn=$("authSubmit"),label=btn.textContent;
-  btn.disabled=true;btn.textContent=L("جاري الإرسال…","Sending…");
+  btn.disabled=true;btn.textContent=L("بنجهز الاتصال…","Connecting…");
+  if(!fbauth){
+    if(!await ensureAuth()){
+      authBusy=false;btn.disabled=false;btn.textContent=label;
+      setAuthError(authNotLoaded());
+      return;
+    }
+  }
+  btn.textContent=L("جاري الإرسال…","Sending…");
   fbauth.sendPasswordResetEmail(email).then(function(){
     $("authInfo").textContent=L("لو الإيميل ده معمول بيه حساب، هتوصلك رسالة فيها لينك تغيير الباسورد خلال دقايق.","If that email has an account, a reset link will arrive within a few minutes.");
   }).catch(function(err){
     var code=(err&&(err.code||err.message))||"";
+    try{console.warn("[teamspace] reset failed:",code);}catch(e){}
     if(code.indexOf("invalid-email")>=0)setAuthError(L("الإيميل مش مظبوط.","That email is not valid."));
+    else if(code.indexOf("user-not-found")>=0)setAuthError(L("الإيميل ده مش مسجل عندنا.","That email is not registered."));
     else if(code.indexOf("too-many-requests")>=0)setAuthError(L("طلبات كتير — استنى شوية وجرب تاني.","Too many requests — wait a moment and try again."));
-    else if(code.indexOf("network-request-failed")>=0||code.indexOf("unavailable")>=0)setAuthError(L("مش قادرين نوصل لفايربيز — جرّب تاني.","Cannot reach Firebase — try again."));
+    else if(code.indexOf("operation-not-allowed")>=0)setAuthError(L("إرسال لينك الاستعادة مقفول في إعدادات فايربيز.","Password reset is turned off in the Firebase settings."));
+    else if(code.indexOf("unauthorized-continue-uri")>=0||code.indexOf("missing-continue-uri")>=0)setAuthError(L("الدومين ده مش مصرح بيه في إعدادات فايربيز.","This domain is not authorized in the Firebase settings."));
+    else if(code.indexOf("network-request-failed")>=0||code.indexOf("unavailable")>=0)setAuthError(L("النت وصل لفايربيز بس الطلب فشل — جرّب تاني.","Firebase answered but the request failed — try again."));
     else setAuthError(errText(err));
   }).then(function(){authBusy=false;btn.disabled=false;btn.textContent=label;});
 }
-function submitAuth(){
+async function submitAuth(){
   if(authMode==="reset")return submitReset();
   if(authBusy)return;
-  if(mode==="local"||!fbauth){setAuthError(L("مش قادرين نوصل لفايربيز دلوقتي.","Firebase is unreachable right now."));return;}
   var email=($("authEmail").value||"").trim();
   var pass=$("authPass").value||"";
   if(!email||!pass){setAuthError(errText({code:"missing-email"}));return;}
   authBusy=true;setAuthError("");$("authSubmit").disabled=true;
+  if(!fbauth){
+    setAuthError(L("بنجهز الاتصال بفايربيز…","Connecting to Firebase…"));
+    if(!await ensureAuth()){authBusy=false;$("authSubmit").disabled=false;setAuthError(authNotLoaded());return;}
+    setAuthError("");
+  }
   var p=fbauth.signInWithEmailAndPassword(email,pass);
   p.then(function(){authBusy=false;$("authSubmit").disabled=false;closeAuth();})
    .catch(function(err){authBusy=false;$("authSubmit").disabled=false;setAuthError(errText(err));});
