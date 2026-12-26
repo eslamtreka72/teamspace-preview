@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v73";
-var BUILD_ID="b73-hotfix-1737";
+var BUILD="v75";
+var BUILD_ID="b75-1902";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -47,6 +47,31 @@ var notifiedIds={};
 var pageStartAt=Date.now();
 function bellWanted(){try{return localStorage.getItem(BELLKEY)==="1";}catch(e){return false;}}
 function setBellWanted(v){try{if(v)localStorage.setItem(BELLKEY,"1");else localStorage.removeItem(BELLKEY);}catch(e){}}
+var HIDEKEY="ct_hide_content_v1";
+function hideContent(){try{return localStorage.getItem(HIDEKEY)==="1";}catch(e){return false;}}
+function setHideContent(v){try{if(v)localStorage.setItem(HIDEKEY,"1");else localStorage.removeItem(HIDEKEY);}catch(e){}}
+function notifBody(m){
+  if(hideContent())return L("رسالة جديدة في Creativity Team","New message in Creativity Team");
+  var raw=String((m&&m.text)||"").replace(/[\u2063\u200b]/g," ").replace(/\s+/g," ").trim();
+  if(raw)return raw.length>60?raw.slice(0,60)+"…":raw;
+  var a=(m&&m.attachment)||null;
+  if(a){
+    var ty=String(a.type||""),nm=String(a.name||"");
+    if(/^image\//i.test(ty))return L("بعت صورة 📷","Sent a photo 📷");
+    if(/^audio\//i.test(ty)||/\.(webm|m4a|mp3|ogg|oga)$/i.test(nm))return L("بعت فويس 🎤","Sent a voice note 🎤");
+    if(/^video\//i.test(ty))return L("بعت فيديو 🎬","Sent a video 🎬");
+    return L("بعت ملف 📎","Sent a file 📎");
+  }
+  return L("رسالة جديدة في Creativity Team","New message in Creativity Team");
+}
+async function syncHideFlag(){
+  try{
+    if(!db||!user||!navigator.serviceWorker)return;
+    var reg=await navigator.serviceWorker.ready;
+    var sub=await reg.pushManager.getSubscription();
+    if(sub)await savePushSubscription(sub);
+  }catch(e){}
+}
 function notifPermission(){try{return (typeof Notification!=="undefined")?Notification.permission:"unsupported";}catch(e){return "unsupported";}}
 function bellReady(){return notifPermission()==="granted"&&bellWanted();}
 function isStandalone(){
@@ -117,7 +142,7 @@ async function savePushSubscription(sub){
     if(!db||!user)return false;
     var j=(sub&&sub.toJSON)?sub.toJSON():{endpoint:sub&&sub.endpoint,keys:{}};
     var id=subDocId(user.uid,j.endpoint);
-    await db.collection(TEAM+"/pushsubs").doc(id).set({endpoint:j.endpoint,keys:j.keys||{},uid:user.uid,name:displayName(),at:stamp(),ua:String(navigator.userAgent).slice(0,140)});
+    await db.collection(TEAM+"/pushsubs").doc(id).set({endpoint:j.endpoint,keys:j.keys||{},uid:user.uid,name:displayName()+(hideContent()?"\u2063h":""),at:stamp(),ua:String(navigator.userAgent).slice(0,140)});
     pruneSubscriptions();
     return true;
   }catch(e){return false;}
@@ -163,7 +188,7 @@ function toggleBell(){
 }
 async function showMessageNotification(pid,m){
   var title=(m&&m.authorName)?m.authorName:L("عضو في التيم","A team member");
-  var body=L("رسالة جديدة في Creativity Team","New message in Creativity Team");
+  var body=notifBody(m);
   var opts={body:body,icon:NOTIF_ICON,badge:NOTIF_ICON,tag:"msg-"+((m&&m.id)||"team"),renotify:true,data:{pid:pid||null,mid:(m&&m.id)||null,url:location.href}};
   try{
     if(navigator.serviceWorker&&navigator.serviceWorker.ready){
@@ -724,6 +749,13 @@ function openAccountSheet(){
     '<pre class="auth-note" id="diagBox" dir="ltr" hidden style="white-space:pre-wrap;font-size:11.5px;line-height:1.5;margin:6px 0 0;opacity:.85"></pre>'):'')+
     '<p class="auth-note" id="accountStatus"></p>'+
     '<div class="pw-box">'+
+      '<div class="pw-title">'+L("الإشعارات","Notifications")+'</div>'+
+      '<label class="auth-note" style="display:flex;gap:9px;align-items:flex-start;cursor:pointer;margin:0">'+
+        '<input id="hideContentToggle" type="checkbox" style="width:16px;height:16px;margin-top:2px;flex:0 0 auto">'+
+        '<span>'+L("إخفاء المحتوى في الإشعارات (اسم المرسل بس، من غير نص الرسالة)","Hide content in notifications (sender name only)")+'</span>'+
+      '</label>'+
+    '</div>'+
+    '<div class="pw-box">'+
       '<div class="pw-title">'+L("تغيير كلمة المرور","Change password")+'</div>'+
       '<input id="pwCurrent" class="auth-input" type="password" dir="ltr" autocomplete="current-password" placeholder="'+L("الباسورد الحالي","Current password")+'">'+
       '<input id="pwNew" class="auth-input" type="password" dir="ltr" autocomplete="new-password" placeholder="'+L("الباسورد الجديد","New password")+'">'+
@@ -742,6 +774,15 @@ function openAccountSheet(){
     if(outB){outB.disabled=true;outB.style.opacity=".5";}
   }
   var stEl=card.querySelector("#accountStatus");if(stEl)stEl.textContent=statusLine();
+  var hc=card.querySelector("#hideContentToggle");
+  if(hc){
+    hc.checked=hideContent();
+    hc.addEventListener("change",function(){
+      setHideContent(!!hc.checked);
+      syncHideFlag();
+      loud(hc.checked?L("المحتوى هيختفي من الإشعارات","Content hidden in notifications"):L("المحتوى هيظهر في الإشعارات","Content shown in notifications"));
+    });
+  }
   injectEyeCSS();addEyeToggles(card);
   var dg=card.querySelector("#diagToggle"),dbx=card.querySelector("#diagBox");
   if(dg&&dbx){
@@ -915,6 +956,17 @@ function unwatch(){
   if(unsubGoals){unsubGoals();unsubGoals=null;}
 }
 var TPL_MARK="\u2063tplrm:";
+var Q_MARK="\u2063q:";
+var REACT_MARK="\u2063react:";
+var REACTIONS=["❤️","👍","😂","😮","😢","🙏"];
+var reactionsByMsg={};
+var lastRxHash="";
+var PRES_MARK="\u2063presence\u2063";
+var presenceByUid={};
+var presenceLastWrite=0;
+var MEMBER_UIDS={eslam:["RnD6wLIPLQcg3VyNbPZRBTUPGyO2","addpSJzyTSYSl2pxTk1rn8kt4nF3"],muse:["AnEXalJYEpTTxGW3d0JAMs0gqcn1"],instinct:["ebqT2A0BHxbR77DSYHAGOqw7klZ2"]};
+var TYP_MARK="\u2063typing\u2063";
+var typingByUid={},typingLastWrite=0,replyTarget=null;
 function removeTemplateGoal(pid,tid){
   return db.collection(TEAM+"/projects/"+pid+"/messages").add({
     text:TPL_MARK+tid,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:null
@@ -928,14 +980,40 @@ function watchProject(id){
       var docs=snap.docs.slice().reverse();
       /* v69: the goals collection is read-only for clients, so a template goal
          removal travels as a marker message in the project chat and is hidden here. */
-      var keep=[],tids=[];
+      var keep=[],tids=[],typ={},rx={},prs={},act={};
       docs.forEach(function(d){
         var v=d.data();v.id=d.id;
         var tx=String(v.text||"");
+        if(v.authorUid){var at0=tsOf(v.createdAt)||0;if(at0>(act[v.authorUid]||0))act[v.authorUid]=at0;}
         if(tx.indexOf(TPL_MARK)===0){tids.push(tx.slice(TPL_MARK.length));return;}
+        if(tx.indexOf(TYP_MARK)===0){typ[tx.slice(TYP_MARK.length)]=tsOf(v.createdAt)||Date.now();return;}
+        if(tx.indexOf(PRES_MARK)===0){prs[tx.slice(PRES_MARK.length)]=tsOf(v.createdAt)||Date.now();return;}
+        if(tx.indexOf(REACT_MARK)===0){
+          var rr=tx.slice(REACT_MARK.length),cc=rr.indexOf("\u2063");
+          if(cc>0){
+            var rmid=rr.slice(0,cc),rem=rr.slice(cc+1);
+            rx[rmid]=rx[rmid]||{};
+            rx[rmid][v.authorUid]=rem;
+          }
+          return;
+        }
+        if(tx.indexOf(Q_MARK)===0){
+          var rest=tx.slice(Q_MARK.length),cut=rest.indexOf("\u2063");
+          if(cut>0){v.replyTo=rest.slice(0,cut);v.text=rest.slice(cut+1);}
+        }
         keep.push(v);
       });
       cloudMsgs[id]=keep;
+      typingByUid=typ;
+      var rxHash=JSON.stringify(rx);
+      var rxChanged=rxHash!==lastRxHash;
+      lastRxHash=rxHash;
+      reactionsByMsg=rx;
+      Object.keys(prs).forEach(function(u){if((prs[u]||0)>(act[u]||0))act[u]=prs[u];});
+      presenceByUid=act;
+      if(rxChanged){var fd0=$("feed");if(fd0)fd0.dataset.sig="";}
+      paintPresence();
+      paintTyping();
       if(tids.length){
         try{
           var curR0=customState.removed[id]||[];
@@ -982,7 +1060,9 @@ function sendMessageCloud(text,pid,msgId){
   if(window.__ctDbg&&typeof window.__tsSendOverride==="function")return window.__tsSendOverride(text,pid,msgId);
   if(!db||!user) return Promise.reject({code:"unavailable"});
   pid=pid||current.id;
-  var payload={text:text,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:null};
+  var body=String(text==null?"":text);
+  if(replyTarget){body=Q_MARK+replyTarget.id+"\u2063"+body;clearReplyTarget();}
+  var payload={text:body,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:null};
   var col=db.collection(TEAM+"/projects/"+pid+"/messages");
   if(msgId) return col.doc(msgId).set(payload).then(function(r){pingPush(pid,msgId);return r;});
   return col.add(payload).then(function(ref){pingPush(pid,ref.id);return ref;});
@@ -993,7 +1073,11 @@ function fmtClock(v){
 }
 function feedSignature(){
   var list=feedList();
-  return list.map(function(m){
+  var rxSig=Object.keys(reactionsByMsg||{}).map(function(k){
+    var o=reactionsByMsg[k]||{};
+    return k+":"+Object.keys(o).map(function(u){return o[u];}).join("");
+  }).join("|");
+  return rxSig+"#"+list.map(function(m){
     var ts=m.createdAt?(m.createdAt.seconds||m.createdAt):"";
     return (m.id||"")+"|"+(m.text||"").length+"|"+((m.attachment&&m.attachment.fileId)||"")+"|"+ts;
   }).join(",");
@@ -1038,6 +1122,7 @@ function renderCloudFeed(feed){
   list.forEach(function(m){
     var mine=user&&m.authorUid===user.uid;
     var wrap=el("div","msg "+(mine?"me":"agent"));
+    wrap.id="msg-"+m.id;
     var memberId=memberForUid(m.authorUid,m.authorName);
     var av=memberId?createAvatar(memberId,"av"):el("div","av",(m.authorName||"?").slice(0,1).toUpperCase());
     if(!memberId)av.title=m.authorName||"";
@@ -1047,9 +1132,40 @@ function renderCloudFeed(feed){
     if(m.pending)nm.textContent+=" · "+L("بيتبعت…","Sending…");
     nm.setAttribute("dir","auto");
     b.appendChild(nm);
+    if(m.replyTo){
+      var orig=(cloudMsgs[current.id]||[]).filter(function(x){return x.id===m.replyTo;})[0];
+      var q=el("div","quote");
+      q.textContent=orig?((orig.authorName||"")+": "+quoteLabel(orig,document.getElementById("msg-"+m.replyTo))):L("رسالة أصلية","Original message");
+      q.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();jumpToMessage(m.replyTo);});
+      b.appendChild(q);
+    }
     if(m.text){var tx=el("span","msg-text");tx.setAttribute("dir","auto");tx.textContent=m.text;b.appendChild(tx);}
     if(m.attachment)renderAttachment(b,m.attachment);
-    holder.appendChild(b);wrap.append(av,holder);feed.appendChild(wrap);
+    var rxm=reactionsByMsg[m.id]||{};
+    var rcounts={};
+    Object.keys(rxm).forEach(function(u){var e=rxm[u];if(e)rcounts[e]=(rcounts[e]||0)+1;});
+    if(Object.keys(rcounts).length){
+      var row2=el("div","rx-row");
+      Object.keys(rcounts).forEach(function(e){
+        var chip=el("button","rx-chip"+(rxm[user&&user.uid]===e?" mine":""),e+" "+rcounts[e]);
+        chip.type="button";
+        chip.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();toggleReaction(m.id,e);});
+        row2.appendChild(chip);
+      });
+      holder.appendChild(row2);
+    }
+    var quick=el("div","rx-quick");
+    REACTIONS.forEach(function(e){
+      var qb=el("button","rx-btn",e);qb.type="button";
+      qb.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();toggleReaction(m.id,e);});
+      quick.appendChild(qb);
+    });
+    holder.appendChild(quick);
+    holder.appendChild(b);
+    var rb=el("button","reply-btn","↩");rb.type="button";
+    rb.setAttribute("aria-label",L("رد على الرسالة","Reply to this message"));
+    rb.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();setReplyTarget(m,wrap);});
+    wrap.append(av,holder,rb);feed.appendChild(wrap);
   });
   try{
     var rowsC=list.slice(-30).map(function(m){
@@ -1068,10 +1184,107 @@ function renderCloudFeed(feed){
       if(rowsAll.length){rowsAll[rowsAll.length-1].classList.add("enter");}
     }
   }catch(e){}
+  try{paintPresence();}catch(e){}
   restorePlayback(feed,playing);
   feed.scrollTop=feed.scrollHeight;
   requestAnimationFrame(function(){feed.scrollTop=feed.scrollHeight;});
 }
+function quoteLabel(m,row){
+  if(!m)return "";
+  var tx=String(m.text||"").trim();
+  if(tx)return tx.slice(0,140);
+  var at=m.attachment||null;
+  if(at){
+    if(at.isImage)return L("صورة","photo");
+    if(String(at.type||"").indexOf("audio/")===0)return L("رسالة صوتية","voice message");
+    return L("ملف","file")+(at.name?": "+at.name:"");
+  }
+  if(row){
+    if(row.querySelector(".attach-img"))return L("صورة","photo");
+    if(row.querySelector(".tgp"))return L("رسالة صوتية","voice message");
+    if(row.querySelector(".attach"))return L("ملف","file");
+  }
+  return L("رسالة","message");
+}
+function presenceOf(memberId){
+  var uids=MEMBER_UIDS[memberId]||[];
+  var best=0;
+  uids.forEach(function(u){var t=presenceByUid[u]||0;if(t>best)best=t;});
+  return best;
+}
+function paintPresence(){
+  var now=Date.now();
+  var nodes=document.querySelectorAll("[data-member]");
+  for(var i=0;i<nodes.length;i++){
+    var node=nodes[i],mid=node.getAttribute("data-member");
+    var t=presenceOf(mid),on=t&&(now-t<120000);
+    node.classList.toggle("online",!!on);
+    node.title=on?L("متصل الآن","Online"):(t?L("آخر ظهور ","Last seen ")+fmtClock(new Date(t)):"");
+  }
+}
+
+
+setInterval(function(){try{paintPresence();}catch(e){}},5000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)try{notePresence();}catch(e){}});
+function toggleReaction(mid,emoji){
+  if(!db||!user||!current||connState!=="online")return;
+  var cur=(reactionsByMsg[mid]||{})[user.uid]||"";
+  var next=(cur===emoji)?"":emoji;
+  db.collection(TEAM+"/projects/"+current.id+"/messages").add({
+    text:REACT_MARK+mid+"\u2063"+next,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:null
+  }).catch(toastError);
+}
+function jumpToMessage(id){
+  var row=document.getElementById("msg-"+id);
+  if(!row){loud(L("الرسالة الأصلية مش في آخر ٣٠٠ رسالة","The original message is not among the last 300"));return;}
+  try{row.scrollIntoView({block:"center",behavior:"smooth"});}catch(e){row.scrollIntoView();}
+  row.classList.add("flash");
+  setTimeout(function(){row.classList.remove("flash");},1400);
+}
+function paintReplyBar(){
+  var bar=document.getElementById("replyBar");
+  if(!bar)return;
+  if(!replyTarget){bar.hidden=true;bar.innerHTML="";return;}
+  bar.hidden=false;bar.innerHTML="";
+  var d=el("div","reply-txt");
+  d.textContent=L("رد على ","Reply to ")+(replyTarget.author||"")+": "+String(replyTarget.label||replyTarget.text||"").slice(0,120);
+  var x=el("button","reply-x","✕");x.type="button";
+  x.setAttribute("aria-label",L("إلغاء الرد","Cancel reply"));
+  x.addEventListener("click",function(){replyTarget=null;paintReplyBar();});
+  bar.append(d,x);
+}
+function setReplyTarget(m,row){
+  replyTarget={id:m.id,author:m.authorName||"",text:String(m.text||""),label:quoteLabel(m,row)};
+  paintReplyBar();
+  var mi=$("messageInput");if(mi)mi.focus();
+}
+function clearReplyTarget(){replyTarget=null;paintReplyBar();}
+try{window.__tsClearReply=clearReplyTarget;}catch(e){}
+function paintTyping(){
+  var box=document.getElementById("typingHint");
+  if(!box)return;
+  var now=Date.now(),who="";
+  Object.keys(typingByUid||{}).forEach(function(uid){
+    if(user&&uid===user.uid)return;
+    if(now-(typingByUid[uid]||0)<9000){var mid2=memberForUid(uid,"");if(mid2)who=pick(MEMBERS[mid2].name);}
+  });
+  if(who){box.textContent=who+" "+L("بيكتب…","is typing…");box.hidden=false;}
+  else{box.hidden=true;}
+}
+function noteTyping(){
+  if(!db||!user||!current||connState!=="online")return;
+  var now=Date.now();
+  if(now-typingLastWrite<7000)return;
+  typingLastWrite=now;
+  try{
+    /* one fixed doc per member, overwritten in place: typing never piles up messages */
+    db.doc(TEAM+"/projects/"+current.id+"/messages/typ_"+user.uid).set({
+      text:TYP_MARK+user.uid,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:null
+    }).catch(function(){});
+  }catch(e){}
+}
+setInterval(function(){try{paintTyping();}catch(e){}},2500);
+
 function toastError(err){
   loud(errText(err));
   console.error("cloud",err&&(err.code||err.message));
@@ -1297,7 +1510,14 @@ function renderAudioPlayer(box,ref){
   var mid=el("div","tgp-mid");
   var track=el("div","tgp-track");var fill=el("i","tgp-fill");track.appendChild(fill);
   var time=el("div","tgp-time","0:00 / 0:00");
-  mid.append(track,time);wrap.append(btn,mid);box.appendChild(wrap);
+  var sp=el("button","tgp-speed","1x");sp.type="button";
+  sp.setAttribute("aria-label",L("سرعة التشغيل","Playback speed"));
+  sp.addEventListener("click",function(ev){
+    ev.preventDefault();ev.stopPropagation();
+    var r=a.playbackRate===1?1.5:(a.playbackRate===1.5?2:1);
+    a.playbackRate=r;sp.textContent=r+"x";
+  });
+  mid.append(track,time);wrap.append(btn,mid,sp);box.appendChild(wrap);
   function icon(){
     btn.innerHTML=a.paused
       ? '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'
@@ -1349,6 +1569,10 @@ function hooks(){
     }catch(e){console.error(e);}
   };
   window.addEventListener("focus",paintComposer);
+  (function(){
+    var miT=$("messageInput");
+    if(miT&&!miT.__tsTyping){miT.__tsTyping=1;miT.addEventListener("input",noteTyping);}
+  })();
   function queueOutgoing(text,pid){
     var mid="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
     pendingSends.push({id:mid,pid:pid,text:text,at:Date.now()});
@@ -1628,7 +1852,9 @@ async function sendAttachment(){
   diag("attach-upload-start",att.size);
   try{
     var vref=await uploadAttachment({blob:att.blob,name:att.name,size:att.size,type:att.type,isImage:!!att.isImage});
-    var ref=await db.collection(TEAM+"/projects/"+pid+"/messages").add({text:text,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:vref});
+    var bodyA=String(text==null?"":text);
+    if(replyTarget){bodyA=Q_MARK+replyTarget.id+"\u2063"+bodyA;clearReplyTarget();}
+    var ref=await db.collection(TEAM+"/projects/"+pid+"/messages").add({text:bodyA,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:vref});
     try{localFiles[vref.fileId]=att;}catch(e){}
     try{pingPush(pid,ref.id);}catch(e){}
     pendingCloudMsgs[pid]=(pendingCloudMsgs[pid]||[]).filter(function(m){return m.id!==tempId;});
@@ -1799,6 +2025,8 @@ try{window.__tsT=T;window.__tsReport=timingReport;window.__tsIdb=readFirebaseIdb
    Unreachable unless the page is opened with ?debug=1 or localStorage ct_debug=1. */
 window.__tsPaintCache=function(pid){return paintCachedFeed(pid);};
 window.__tsNotif=function(){return {perm:notifPermission(),wanted:bellWanted(),ready:bellReady()};};
+window.__ctNotifBody=notifBody;
+window.__ctHide=function(){return hideContent();};
 window.__tsSub=function(){return {id:subDocId,save:savePushSubscription,prune:pruneSubscriptions,ping:pingPush,setDb:function(d){db=d;},endpoint:function(){return PUSH_ENDPOINT;},setEndpoint:function(v){PUSH_ENDPOINT=v;}};};
 window.__tsSim=function(o){
   if(!window.__ctDbg)return {error:"debug off"};
