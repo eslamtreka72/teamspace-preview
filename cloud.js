@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v70";
-var BUILD_ID="b70-1710";
+var BUILD="v72";
+var BUILD_ID="b72-hotfix-1735";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -923,8 +923,9 @@ function removeTemplateGoal(pid,tid){
 function watchProject(id){
   if(!db||!user){unwatch();return;}
   unwatch();
-  unsubMsgs=db.collection(TEAM+"/projects/"+id+"/messages").orderBy("createdAt","asc").limit(300)
+  unsubMsgs=db.collection(TEAM+"/projects/"+id+"/messages").orderBy("createdAt","desc").limit(300)
     .onSnapshot(function(snap){
+      snap=snap.docs.slice().reverse();
       /* v69: the goals collection is read-only for clients, so a template goal
          removal travels as a marker message in the project chat and is hidden here. */
       var keep=[],tids=[];
