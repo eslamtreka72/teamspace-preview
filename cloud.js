@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v68";
-var BUILD_ID="b68-1650";
+var BUILD="v70";
+var BUILD_ID="b70-1710";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -914,12 +914,34 @@ function unwatch(){
   if(unsubMsgs){unsubMsgs();unsubMsgs=null;}
   if(unsubGoals){unsubGoals();unsubGoals=null;}
 }
+var TPL_MARK="\u2063tplrm:";
+function removeTemplateGoal(pid,tid){
+  return db.collection(TEAM+"/projects/"+pid+"/messages").add({
+    text:TPL_MARK+tid,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:null
+  });
+}
 function watchProject(id){
   if(!db||!user){unwatch();return;}
   unwatch();
   unsubMsgs=db.collection(TEAM+"/projects/"+id+"/messages").orderBy("createdAt","asc").limit(300)
     .onSnapshot(function(snap){
-      cloudMsgs[id]=snap.docs.map(function(d){var v=d.data();v.id=d.id;return v;});
+      /* v69: the goals collection is read-only for clients, so a template goal
+         removal travels as a marker message in the project chat and is hidden here. */
+      var keep=[],tids=[];
+      snap.docs.forEach(function(d){
+        var v=d.data();v.id=d.id;
+        var tx=String(v.text||"");
+        if(tx.indexOf(TPL_MARK)===0){tids.push(tx.slice(TPL_MARK.length));return;}
+        keep.push(v);
+      });
+      cloudMsgs[id]=keep;
+      if(tids.length){
+        try{
+          var curR0=customState.removed[id]||[];
+          var addR0=tids.filter(function(t){return t&&curR0.indexOf(t)<0;});
+          if(addR0.length){customState.removed[id]=curR0.concat(addR0);saveCustom();}
+        }catch(e){}
+      }
       maybeNotify(id,cloudMsgs[id]);
       if(isRecording()){recDeferred=true;diag("snapshot-deferred");return;}
       diag("snapshot-render");
@@ -1002,6 +1024,7 @@ function renderCloudFeed(feed){
     return; // nothing changed: leave the DOM (and any playing clip) alone
   }
   var playing=capturePlayback(feed);
+  var prevLast=feed.dataset.lastId||"";
   feed.dataset.sig=sig;
   feed.innerHTML="";
   var list=feedList();
@@ -1023,7 +1046,7 @@ function renderCloudFeed(feed){
     if(m.pending)nm.textContent+=" · "+L("بيتبعت…","Sending…");
     nm.setAttribute("dir","auto");
     b.appendChild(nm);
-    if(m.text){var tx=el("span");tx.setAttribute("dir","auto");tx.textContent=m.text;b.appendChild(tx);}
+    if(m.text){var tx=el("span","msg-text");tx.setAttribute("dir","auto");tx.textContent=m.text;b.appendChild(tx);}
     if(m.attachment)renderAttachment(b,m.attachment);
     holder.appendChild(b);wrap.append(av,holder);feed.appendChild(wrap);
   });
@@ -1034,6 +1057,15 @@ function renderCloudFeed(feed){
               label:(mid1?pick(MEMBERS[mid1].name):(m.authorName||"—"))+" · "+fmtClock(m.createdAt)};
     });
     saveFeedCache(current.id,rowsC);
+  }catch(e){}
+  try{
+    var all=list.filter(function(m){return m.id;});
+    var newLast=all.length?all[all.length-1].id:"";
+    if(newLast){feed.dataset.lastId=newLast;}
+    if(newLast&&newLast!==prevLast){
+      var rowsAll=feed.querySelectorAll(".msg");
+      if(rowsAll.length){rowsAll[rowsAll.length-1].classList.add("enter");}
+    }
   }catch(e){}
   restorePlayback(feed,playing);
   feed.scrollTop=feed.scrollHeight;
@@ -1414,20 +1446,12 @@ function hooks(){
       /* v68: removing a template goal is stored on the team so every member loses it.
          The doc uses exactly the shape a normal goal uses (the team rules accept that
          create plus the same soft-delete update), and the template id lives in the id. */
-      var refT=db.doc(TEAM+"/projects/"+pid+"/goals/tpl_"+tid);
       var markRemoved=function(){
         try{var curT=customState.removed[pid]||[];if(curT.indexOf(tid)<0){customState.removed[pid]=curT.concat([tid]);saveCustom();}}catch(e){}
         var f=$("feed");if(f){f.dataset.sig="";renderCloudFeed(f);}
         loud(L("اتشالت من التيم","Removed for the team"));
       };
-      var bt=db.batch();
-      bt.set(refT,{text:"tpl:"+tid,done:false,deleted:false,createdBy:user.uid,createdByName:displayName(),createdAt:stamp()});
-      bt.update(refT,{deleted:true,deletedAt:stamp(),deletedBy:user.uid});
-      bt.commit().then(markRemoved).catch(function(err){
-        var c=(err&&err.code)||"";
-        if(c.indexOf("already-exists")>=0){markRemoved();return;}
-        toastError(err);
-      });
+      removeTemplateGoal(pid,tid).then(markRemoved).catch(toastError);
       return;
     }
     return _deleteGoal(pid,tid);
@@ -1564,6 +1588,19 @@ function maybePromptAuth(){
   if(dismissed)return;
   openAuth("signin");
 }
+/* ---------- v69: a pasted image becomes an attachment ---------- */
+async function acceptPastedFile(file){
+  if(!file)return;
+  try{
+    var info=await prepareFile(file);
+    if(!info.isImage&&info.size>MAX_FILE){loud(L("الملف أكبر من الحد (2 ميجا)","That file is over the 2 MB limit"));return;}
+    pendingAttachment=info;
+    renderPendingFile();
+    loud(L("الصورة بقت مرفق — دوس إرسال","The image is attached — press send"));
+  }catch(e){toastError(e);}
+}
+try{window.__tsAcceptPastedFile=acceptPastedFile;}catch(e){}
+
 /* ---------- v68: attachments (photos and files) actually send ---------- */
 var attachBusy=false;
 async function sendAttachment(){
