@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v66";
-var BUILD_ID="b66-1445";
+var BUILD="v67";
+var BUILD_ID="b67-1535";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -927,6 +927,15 @@ function watchProject(id){
     },function(err){loud(errText(err));});
   unsubGoals=db.collection(TEAM+"/projects/"+id+"/goals").orderBy("createdAt","asc")
     .onSnapshot(function(snap){
+      /* v67: a template goal removed by any member is stored as a doc with
+         templateId + deleted, so it disappears for everyone, not only locally. */
+      var removedTpl={};
+      snap.docs.forEach(function(d){var v=d.data();if(v&&v.deleted===true&&v.templateId)removedTpl[String(v.templateId)]=1;});
+      try{
+        var curR=customState.removed[id]||[];
+        var addR=Object.keys(removedTpl).filter(function(t){return curR.indexOf(t)<0;});
+        if(addR.length){customState.removed[id]=curR.concat(addR);saveCustom();}
+      }catch(e){}
       var list=snap.docs.filter(function(d){return d.data().deleted!==true;}).map(function(d){var v=d.data();return {id:d.id,ar:v.text||"",en:v.text||"",done:!!v.done,cloud:true};});
       cloudGoals[id]=list;
       list.forEach(function(g){ if(g.done) state[g.id]={d:1,by:"cloud",at:new Date().toISOString()}; else delete state[g.id]; });
@@ -1398,7 +1407,18 @@ function hooks(){
       }).catch(toastError);
       return;
     }
-    if(user){loud(L("الهدف ده من قالب المشروع — مش محفوظ على التيم، فمش بيتحذف للكل","This goal belongs to the project template — it is not stored for the team, so it cannot be deleted for everyone"));return;}
+    if(user){
+      /* v67: removing a template goal is stored on the team so every member loses it. */
+      db.doc(TEAM+"/projects/"+pid+"/goals/tpl_"+tid).set({
+        templateId:tid,deleted:true,text:"",done:true,
+        createdBy:user.uid,createdByName:displayName(),createdAt:stamp()
+      }).then(function(){
+        try{var curT=customState.removed[pid]||[];if(curT.indexOf(tid)<0){customState.removed[pid]=curT.concat([tid]);saveCustom();}}catch(e){}
+        var f=$("feed");if(f)renderCloudFeed(f);
+        loud(L("اتشالت من التيم","Removed for the team"));
+      }).catch(toastError);
+      return;
+    }
     return _deleteGoal(pid,tid);
   };
   var _restoreGoal=restoreGoal;
