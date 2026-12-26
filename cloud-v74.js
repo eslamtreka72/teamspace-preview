@@ -1024,7 +1024,11 @@ function fmtClock(v){
 }
 function feedSignature(){
   var list=feedList();
-  return list.map(function(m){
+  var rxSig=Object.keys(reactionsByMsg||{}).map(function(k){
+    var o=reactionsByMsg[k]||{};
+    return k+":"+Object.keys(o).map(function(u){return o[u];}).join("");
+  }).join("|");
+  return rxSig+"#"+list.map(function(m){
     var ts=m.createdAt?(m.createdAt.seconds||m.createdAt):"";
     return (m.id||"")+"|"+(m.text||"").length+"|"+((m.attachment&&m.attachment.fileId)||"")+"|"+ts;
   }).join(",");
