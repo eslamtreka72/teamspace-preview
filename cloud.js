@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v65";
-var BUILD_ID="b65-1445";
+var BUILD="v66";
+var BUILD_ID="b66-1445";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -212,6 +212,33 @@ function paintCachedFeed(pid){
 function L(ar,en){return (typeof lang!=="undefined"&&lang==="en")?en:ar;}
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
+/* v66: a network failure now says which network failed. The sign-in call goes to
+   identitytoolkit.googleapis.com; if that host is blocked (ad blocker, DNS filter,
+   VPN, firewall) the SDK only reports "network-request-failed" and the user cannot
+   tell it apart from a wrong password. */
+var lastNetProbe=null;
+function probeAuthHost(cb){
+  var t0=Date.now();
+  fetch("https://identitytoolkit.googleapis.com/",{mode:"no-cors",cache:"no-store"})
+  .then(function(){lastNetProbe={ok:true,ms:Date.now()-t0};cb&&cb(lastNetProbe);})
+  .catch(function(e){lastNetProbe={ok:false,ms:Date.now()-t0,err:String(e&&e.message||e)};cb&&cb(lastNetProbe);});
+}
+function netDetail(){
+  if(!lastNetProbe)return "";
+  return lastNetProbe.ok
+    ? L(" · الشبكة بتوصل لسيرفر الدخول، فالطلب نفسه اللي فشل."," · The network reaches the sign-in server, so the request itself failed.")
+    : L(" · جهازك مش قادر يوصل لسيرفر الدخول (identitytoolkit) — ده مانع إعلانات أو فلتر شبكة أو VPN."," · This device cannot reach the sign-in server (identitytoolkit) — that is an ad blocker, a DNS filter or a VPN.");
+}
+function showAuthError(err,extra){
+  var code=(err&&(err.code||err.message))||"";
+  var base=errText(err);
+  if(code.indexOf("network-request-failed")>=0||code.indexOf("unavailable")>=0){
+    setAuthError(base+" · "+code);
+    probeAuthHost(function(){ setAuthError(base+" · "+code+netDetail()); });
+    return;
+  }
+  setAuthError(base+(extra||"")+" · "+code);
+}
 function errText(err){
   var code=(err&&(err.code||err.message))||"";
   if(code.indexOf("invalid-credential")>=0||code.indexOf("wrong-password")>=0||code.indexOf("user-not-found")>=0||code.indexOf("invalid-login")>=0)
@@ -366,7 +393,7 @@ async function googleSignIn(){
       setAuthError(L("اتلغى الدخول بجوجل.","Google sign-in was cancelled."));
     else if(code.indexOf("account-exists-with-different-credential")>=0)
       setAuthError(L("الإيميل ده مسجل بطريقة دخول تانية — جرّب بالإيميل والباسورد.","That email is registered with another sign-in method — use email and password."));
-    else setAuthError(authErrorText(err));
+    else showAuthError(err);
   });
 }
 async function submitReset(){
@@ -412,7 +439,18 @@ async function submitAuth(){
   }
   var p=fbauth.signInWithEmailAndPassword(email,pass);
   p.then(function(){authBusy=false;$("authSubmit").disabled=false;closeAuth();})
-   .catch(function(err){authBusy=false;$("authSubmit").disabled=false;setAuthError(errText(err));});
+   .catch(function(err){
+     var c=(err&&(err.code||err.message))||"";
+     if(c.indexOf("network-request-failed")>=0||c.indexOf("unavailable")>=0){
+       try{console.warn("[teamspace] sign-in network failure:",c,err&&err.message);}catch(e){}
+       setTimeout(function(){
+         fbauth.signInWithEmailAndPassword(email,pass).then(function(){authBusy=false;$("authSubmit").disabled=false;closeAuth();})
+         .catch(function(err2){authBusy=false;$("authSubmit").disabled=false;showAuthError(err2);});
+       },1200);
+       return;
+     }
+     authBusy=false;$("authSubmit").disabled=false;showAuthError(err);
+   });
 }
 function buildPill(){
   var pill=document.getElementById("buildPill");
