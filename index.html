@@ -1617,12 +1617,21 @@ document.addEventListener('input',event=>{
   if(event.target&&event.target.id==='messageInput') resizeMessageInput();
 });
 document.getElementById('messageInput').addEventListener('keydown',event=>{
-  /* v67: only a plain Enter sends. Shift/Alt/Ctrl/Cmd+Enter insert a new line,
-     so writing a second line no longer fires the message. */
-  if(event.key==='Enter'&&!event.shiftKey&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.isComposing){
+  /* v68: only a plain Enter sends. Shift/Alt/Ctrl/Cmd+Enter insert a line break,
+     which the browser does not do on its own for Alt/Ctrl/Cmd — so we insert it. */
+  if(event.key!=='Enter'||event.isComposing)return;
+  if(event.shiftKey||event.altKey||event.ctrlKey||event.metaKey){
     event.preventDefault();
-    sendChatMessage();
+    const ta=event.target;
+    const start=typeof ta.selectionStart==='number'?ta.selectionStart:ta.value.length;
+    const end=typeof ta.selectionEnd==='number'?ta.selectionEnd:ta.value.length;
+    ta.value=ta.value.slice(0,start)+"\n"+ta.value.slice(end);
+    ta.selectionStart=ta.selectionEnd=start+1;
+    ta.dispatchEvent(new Event('input',{bubbles:true}));
+    return;
   }
+  event.preventDefault();
+  sendChatMessage();
 });
 resizeMessageInput();
 if(window.visualViewport){
@@ -1660,7 +1669,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=67"></script>
+<script src="./cloud.js?v=68"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
