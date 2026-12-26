@@ -1062,7 +1062,7 @@ function renderCloudFeed(feed){
     if(m.replyTo){
       var orig=(cloudMsgs[current.id]||[]).filter(function(x){return x.id===m.replyTo;})[0];
       var q=el("div","quote");
-      q.textContent=orig?((orig.authorName||"")+": "+String(orig.text||"").slice(0,140)):L("رسالة أصلية","Original message");
+      q.textContent=orig?((orig.authorName||"")+": "+quoteLabel(orig)):L("رسالة أصلية","Original message");
       q.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();jumpToMessage(m.replyTo);});
       b.appendChild(q);
     }
@@ -1095,6 +1095,16 @@ function renderCloudFeed(feed){
   feed.scrollTop=feed.scrollHeight;
   requestAnimationFrame(function(){feed.scrollTop=feed.scrollHeight;});
 }
+function quoteLabel(m){
+  if(!m)return "";
+  var tx=String(m.text||"").trim();
+  if(tx)return tx.slice(0,140);
+  var at=m.attachment||null;
+  if(!at)return "";
+  if(at.isImage)return L("صورة","photo");
+  if(String(at.type||"").indexOf("audio/")===0)return L("رسالة صوتية","voice message");
+  return L("ملف","file")+(at.name?": "+at.name:"");
+}
 function jumpToMessage(id){
   var row=document.getElementById("msg-"+id);
   if(!row){loud(L("الرسالة الأصلية مش في آخر ٣٠٠ رسالة","The original message is not among the last 300"));return;}
@@ -1108,14 +1118,14 @@ function paintReplyBar(){
   if(!replyTarget){bar.hidden=true;bar.innerHTML="";return;}
   bar.hidden=false;bar.innerHTML="";
   var d=el("div","reply-txt");
-  d.textContent=L("رد على ","Reply to ")+(replyTarget.author||"")+": "+String(replyTarget.text||"").slice(0,120);
+  d.textContent=L("رد على ","Reply to ")+(replyTarget.author||"")+": "+String(replyTarget.label||replyTarget.text||"").slice(0,120);
   var x=el("button","reply-x","✕");x.type="button";
   x.setAttribute("aria-label",L("إلغاء الرد","Cancel reply"));
   x.addEventListener("click",function(){replyTarget=null;paintReplyBar();});
   bar.append(d,x);
 }
 function setReplyTarget(m){
-  replyTarget={id:m.id,author:m.authorName||"",text:String(m.text||"")};
+  replyTarget={id:m.id,author:m.authorName||"",text:String(m.text||""),label:quoteLabel(m)};
   paintReplyBar();
   var mi=$("messageInput");if(mi)mi.focus();
 }
