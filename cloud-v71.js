@@ -1062,7 +1062,7 @@ function renderCloudFeed(feed){
     if(m.replyTo){
       var orig=(cloudMsgs[current.id]||[]).filter(function(x){return x.id===m.replyTo;})[0];
       var q=el("div","quote");
-      q.textContent=orig?((orig.authorName||"")+": "+quoteLabel(orig)):L("رسالة أصلية","Original message");
+      q.textContent=orig?((orig.authorName||"")+": "+quoteLabel(orig,document.getElementById("msg-"+m.replyTo))):L("رسالة أصلية","Original message");
       q.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();jumpToMessage(m.replyTo);});
       b.appendChild(q);
     }
@@ -1071,7 +1071,7 @@ function renderCloudFeed(feed){
     holder.appendChild(b);
     var rb=el("button","reply-btn","↩");rb.type="button";
     rb.setAttribute("aria-label",L("رد على الرسالة","Reply to this message"));
-    rb.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();setReplyTarget(m);});
+    rb.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();setReplyTarget(m,wrap);});
     wrap.append(av,holder,rb);feed.appendChild(wrap);
   });
   try{
@@ -1095,15 +1095,22 @@ function renderCloudFeed(feed){
   feed.scrollTop=feed.scrollHeight;
   requestAnimationFrame(function(){feed.scrollTop=feed.scrollHeight;});
 }
-function quoteLabel(m){
+function quoteLabel(m,row){
   if(!m)return "";
   var tx=String(m.text||"").trim();
   if(tx)return tx.slice(0,140);
   var at=m.attachment||null;
-  if(!at)return "";
-  if(at.isImage)return L("صورة","photo");
-  if(String(at.type||"").indexOf("audio/")===0)return L("رسالة صوتية","voice message");
-  return L("ملف","file")+(at.name?": "+at.name:"");
+  if(at){
+    if(at.isImage)return L("صورة","photo");
+    if(String(at.type||"").indexOf("audio/")===0)return L("رسالة صوتية","voice message");
+    return L("ملف","file")+(at.name?": "+at.name:"");
+  }
+  if(row){
+    if(row.querySelector(".attach-img"))return L("صورة","photo");
+    if(row.querySelector(".tgp"))return L("رسالة صوتية","voice message");
+    if(row.querySelector(".attach"))return L("ملف","file");
+  }
+  return L("رسالة","message");
 }
 function jumpToMessage(id){
   var row=document.getElementById("msg-"+id);
@@ -1124,8 +1131,8 @@ function paintReplyBar(){
   x.addEventListener("click",function(){replyTarget=null;paintReplyBar();});
   bar.append(d,x);
 }
-function setReplyTarget(m){
-  replyTarget={id:m.id,author:m.authorName||"",text:String(m.text||""),label:quoteLabel(m)};
+function setReplyTarget(m,row){
+  replyTarget={id:m.id,author:m.authorName||"",text:String(m.text||""),label:quoteLabel(m,row)};
   paintReplyBar();
   var mi=$("messageInput");if(mi)mi.focus();
 }
