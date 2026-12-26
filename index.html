@@ -522,6 +522,19 @@ html,body{overscroll-behavior:none}
 .composer .box{box-sizing:border-box;width:100%;max-width:100%;height:auto;min-height:48px;align-items:flex-end;gap:6px;padding:6px;border-radius:24px}
 #messageInput{flex:1 1 auto;min-width:0;width:auto;box-sizing:border-box;resize:none;overflow-y:auto;max-height:124px;padding:7px 10px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:16px;line-height:1.35;opacity:1;-webkit-appearance:none;appearance:none}
 #messageInput::placeholder{color:var(--text);opacity:.5}
+/* v69: keep the line breaks the writer typed */
+.msg-text{white-space:pre-wrap;overflow-wrap:anywhere}
+/* v70: light motion — only for new arrivals, and never against the device's reduced-motion setting */
+@media (prefers-reduced-motion: no-preference){
+  .msg.enter{animation:ctMsgIn .18s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes ctMsgIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+  #feed .msg.enter .bubble{animation:ctBub .18s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes ctBub{from{transform:scale(.985)}to{transform:none}}
+  .card,.step,.task,.attach{animation:ctFade .16s ease-out both}
+  @keyframes ctFade{from{opacity:.55}to{opacity:1}}
+  .tab.on,.seg.on{animation:ctTab .18s ease-out both}
+  @keyframes ctTab{from{transform:translateY(1px);opacity:.75}to{transform:none;opacity:1}}
+}
 .composer .mic,.composer .send{flex:0 0 auto;height:36px;min-height:36px;padding:0 12px}
 .composer .attach-btn{flex:0 0 36px;width:36px;padding:0}
 .composer .recbar{flex:1 1 auto;min-width:0}
@@ -1616,6 +1629,18 @@ function resizeMessageInput(){
 document.addEventListener('input',event=>{
   if(event.target&&event.target.id==='messageInput') resizeMessageInput();
 });
+document.getElementById('messageInput').addEventListener('paste',event=>{
+  /* v69: an image on the clipboard becomes an attachment; text and links paste normally. */
+  const dt=event.clipboardData;
+  if(!dt)return;
+  const items=dt.items?Array.from(dt.items):[];
+  const fileItem=items.filter(it=>it.kind==='file')[0];
+  if(fileItem&&window.__tsAcceptPastedFile){
+    event.preventDefault();
+    const file=fileItem.getAsFile();
+    if(file)window.__tsAcceptPastedFile(file);
+  }
+});
 document.getElementById('messageInput').addEventListener('keydown',event=>{
   /* v68: only a plain Enter sends. Shift/Alt/Ctrl/Cmd+Enter insert a line break,
      which the browser does not do on its own for Alt/Ctrl/Cmd — so we insert it. */
@@ -1669,7 +1694,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=68"></script>
+<script src="./cloud.js?v=70"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
