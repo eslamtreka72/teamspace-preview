@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v62";
-var BUILD_ID="b62-0105";
+var BUILD="v63";
+var BUILD_ID="b63-1335";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -30,7 +30,7 @@ var unsubMsgs=null,unsubGoals=null,unsubMember=null;
 var feedCache={};            // fileId -> objectURL
 var localFiles={};           // demo-mode attachments (this session)
 var pendingAttachment=null;
-var authBusy=false,authMode="signin",authOpen=false,authResolved=false,sawSignedIn=false;
+var authBusy=false,authMode="signin",authOpen=false,authResolved=false,sawSignedIn=false,authSlow=false;
 var T={start:0,sdk:0,auth:0,chip:0,chipEarly:0,data:0,token:0,sw:0,gnet:null,skew:null,listener:0,ifrCreate:null,ifrLoad:null,ifrErr:null,ifrSrc:"",idbStart:null,idbEnd:null,idbFound:null,idbKey:"",cacheHit:null,state:""};
 var idbUser=null;try{T.start=Math.round(performance.now());}catch(e){}
 var IDKEY="ct_identity_v1",cachedId=null;
@@ -376,8 +376,8 @@ function accountChip(){
   if(!chip.__ctBound){
     chip.__ctBound=true;
     chip.addEventListener("click",function(){
-      if(user){openAccountSheet();return;}
-      if(!authResolved&&(cachedId||idbUser)){loud(L("بنتأكد من جلستك…","Checking your session…"));return;}
+      /* v63: the account opens from the cached identity; the session confirms in the background. */
+      if(user||cachedId||idbUser){openAccountSheet();return;}
       openAuth("signin");
     });
   }
@@ -416,6 +416,24 @@ function watchAuthIframe(){
     for(var i=0;i<f.length;i++)hook(f[i]);
     if(n>250)clearInterval(iv);
   },100);
+}
+/* v63 fast boot — the SDK's redirect check loads Google's iframe helper from
+   apis.google.com before it reports the first auth state. On a phone that script
+   can sit for a minute with no timeout, and the whole page waits with it. A stub
+   that times out instantly takes that wait off the boot path; it is removed the
+   moment auth resolves, so a later Google sign-in still loads the real helper. */
+var gapiStubOn=false;
+function installGapiStub(){
+  try{
+    if(window.gapi&&window.gapi.iframes)return;
+    window.gapi={load:function(name,opts){try{if(opts&&opts.ontimeout)opts.ontimeout();else if(opts&&opts.callback)opts.callback();}catch(e){}}};
+    gapiStubOn=true;
+  }catch(e){}
+}
+function removeGapiStub(){
+  if(!gapiStubOn)return;
+  gapiStubOn=false;
+  try{delete window.gapi;}catch(e){try{window.gapi=undefined;}catch(e2){}}
 }
 function probeGoogleNet(){
   try{
@@ -478,7 +496,7 @@ function readFirebaseIdb(cb){
         var exists=(list||[]).some(function(d){return d&&d.name==="firebaseLocalStorageDb";});
         if(exists)openRead(); else finish(null);
       }).catch(function(){ finish(null); });
-    }else{ openRead(); }
+    }else{ finish(null); } /* v63: never create firebase's own database from here */
   }catch(e){ finish(null); }
 }
 var PENDKEY="ct_pending_v1";
@@ -536,6 +554,7 @@ function timingReport(){
   var lines=[];
   lines.push("build "+BUILD+" · "+BUILD_ID);
   lines.push("page start   "+s(T.start||1));
+  lines.push("ui ready     "+s(T.uiReady));
   lines.push("SDK ready    "+s(T.sdk)+"  ("+cache+")");
   lines.push("auth fired   "+s(T.auth)+"  ("+(T.state||"—")+")");
   lines.push("token refresh "+s(T.token));
@@ -617,7 +636,13 @@ function openAccountSheet(){
     '<button class="auth-submit" id="accountOut" type="button">'+L("تسجيل الخروج","Sign out")+'</button>'+
     '<button class="auth-skip" id="accountClose" type="button">'+L("رجوع","Back")+'</button>';
   wrap.appendChild(card);document.body.appendChild(wrap);
-  card.querySelector("#accountEmail").textContent=user?user.email:"";
+  var who=user||cachedId||idbUser||{};
+  card.querySelector("#accountEmail").textContent=(user&&user.email)||(idbUser&&idbUser.email)||"";
+  if(!user){
+    var pwB=card.querySelector("#pwSubmit"),outB=card.querySelector("#accountOut");
+    if(pwB){pwB.disabled=true;pwB.textContent=L("بيتاح بعد ما الجلسة تتأكد","Available once the session confirms");}
+    if(outB){outB.disabled=true;outB.style.opacity=".5";}
+  }
   var stEl=card.querySelector("#accountStatus");if(stEl)stEl.textContent=statusLine();
   injectEyeCSS();addEyeToggles(card);
   var dg=card.querySelector("#diagToggle"),dbx=card.querySelector("#diagBox");
@@ -636,9 +661,9 @@ function openAccountSheet(){
       else{try{var r2=document.createRange();r2.selectNodeContents(dbx);var s2=window.getSelection();s2.removeAllRanges();s2.addRange(r2);if(document.execCommand("copy"))done();}catch(e){}}
     });
   }
-  var uidEl=card.querySelector("#accountUid");uidEl.textContent=user?user.uid:"";
+  var uidEl=card.querySelector("#accountUid");uidEl.textContent=who.uid||(user?user.uid:"")||"";
   card.querySelector("#accountUidCopy").addEventListener("click",function(){
-    var uid=user?user.uid:"";if(!uid)return;
+    var uid=who.uid||(user?user.uid:"")||"";if(!uid)return;
     var done=function(){loud(L("اتنسخ المعرّف","ID copied"));};
     var fallback=function(){
       try{
@@ -680,6 +705,17 @@ function openAccountSheet(){
   });
 }
 function bannerText(){
+  /* v63: nothing about the signed-in state blocks the page any more, so the note
+     only speaks when it has something true to say. A known identity whose session
+     is still confirming says nothing at all. */
+  if(mode==="offline")
+    return L("مش قادرين نوصل لفايربيز — الرسايل مش هتتبعت","Cannot reach Firebase — messages will not be sent");
+  if(!authResolved){
+    if(cachedId||idbUser)return "";
+    return authSlow
+      ? L("الجلسة واخدة وقت — اضغط هنا لإعادة التحميل","The session is taking too long — tap here to reload")
+      : L("بنتأكد من جلستك…","Checking your session…");
+  }
   if(!fbauth||!fbauth.currentUser)
     return L("وضع تجريبي: مفيش حساب — الرسايل بتتخزن على الجهاز بس ومش هتوصل للتيم","Demo mode: no account — messages stay on this device and do not reach the team");
   if(connState==="online")
@@ -704,12 +740,20 @@ function paintBanner(){
   var note=document.querySelector(".local-note");
   if(!note)return;
   if(isRecording())return;
-  note.textContent=bannerText();
+  var txt=bannerText();
+  note.textContent=txt;
+  note.hidden=!txt;
+  if(!note.__ctReload){
+    note.__ctReload=true;
+    note.addEventListener("click",function(){ if(authSlow&&!authResolved)location.reload(); });
+  }
+  note.style.cursor=(authSlow&&!authResolved)?"pointer":"";
   var warn=!!fbauth&&!!fbauth.currentUser&&connState!=="online";
   note.classList.toggle("banner-warn",warn);
   note.style.color=warn?"#ffd166":"";
 }
 function statusLine(){
+  if(!authResolved)return L("الحالة: بنستعيد الجلسة في الخلفية — الصفحة شغالة عادي","Status: restoring the session in the background — the page works normally");
   if(!fbauth||!fbauth.currentUser)return L("الحالة: محلي — السبب: مفيش حساب مسجل","Status: local — reason: no signed-in account");
   if(connState==="online")return L("الحالة: متصل","Status: connected");
   if(connState==="checking")return L("الحالة: بنجهز الاتصال…","Status: connecting…");
@@ -1185,6 +1229,7 @@ function hooks(){
       if(!txq||!current)return;
       miq.value="";miq.dispatchEvent(new Event("input",{bubbles:true}));
       queueOutgoing(txq,current.id);
+      if(!authResolved)loud(L("هيتبعت أول ما الجلسة تتأكد","Will send as soon as the session confirms"));
       if(authResolved&&user)probeConn();
       return;
     }
@@ -1197,6 +1242,7 @@ function hooks(){
       var mid0="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       pendingSends.push({id:mid0,pid:pid0,text:t0,at:Date.now()});
       savePending();
+      loud(L("هيتبعت أول ما الجلسة تتأكد","Will send as soon as the session confirms"));
       var fd0=$("feed");
       if(fd0){
         var row=el("div","msg mine pending-msg");
@@ -1454,12 +1500,14 @@ function capInputs(){
 }
 async function boot(){
   probeGoogleNet();probeClockSkew();watchAuthIframe();
+  setTimeout(function(){ if(!authResolved){authSlow=true;try{paintBanner();}catch(e){}} },15000);
   readFirebaseIdb(function(u){
     if(!u)return;
     idbUser=u;
     try{paintChip();paintComposer();}catch(e){}
   });
   buildAuthUI();accountChip();buildPill();addAttachButton();hooks();capInputs();paintComposer();paintBadges();injectEyeCSS();addEyeToggles(document);
+  try{T.uiReady=Math.round(performance.now());}catch(e){}
   (function(){
     try{ if(window.__ctDbg&&window.__ctPushEndpoint)PUSH_ENDPOINT=String(window.__ctPushEndpoint); }catch(e){}
     var bb=$("bellBtn");
@@ -1474,6 +1522,7 @@ async function boot(){
     if(bellReady())enablePush();
   })();
   try{
+    installGapiStub();
     if(!window.firebase){
       await loadScript(SDK+"firebase-app-compat.11.0.2.js");
       try{
@@ -1511,6 +1560,7 @@ async function boot(){
     }catch(e){}
     try{T.listener=Math.round(performance.now());}catch(e){}
     fbauth.onAuthStateChanged(function(u){
+      removeGapiStub();
       var wasSignedIn=!!user;
       try{if(!T.auth)T.auth=Math.round(performance.now());}catch(e){}
       authResolved=true;
