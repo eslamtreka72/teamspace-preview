@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v63";
-var BUILD_ID="b63-1335";
+var BUILD="v64";
+var BUILD_ID="b64-1445";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -49,6 +49,28 @@ function bellWanted(){try{return localStorage.getItem(BELLKEY)==="1";}catch(e){r
 function setBellWanted(v){try{if(v)localStorage.setItem(BELLKEY,"1");else localStorage.removeItem(BELLKEY);}catch(e){}}
 function notifPermission(){try{return (typeof Notification!=="undefined")?Notification.permission:"unsupported";}catch(e){return "unsupported";}}
 function bellReady(){return notifPermission()==="granted"&&bellWanted();}
+function isStandalone(){
+  try{
+    if(window.navigator.standalone===true)return true;
+    return !!(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches);
+  }catch(e){return false;}
+}
+/* v64: say what actually happened. A granted permission is not a stored subscription:
+   on iOS a Safari tab cannot subscribe at all, so the bell used to say "on" with
+   nothing saved and no notification could ever arrive. */
+function pushFailedHint(){
+  var ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  if(ios&&!isStandalone())
+    return L("الإشعارات على الآيفون بتشتغل بس بعد إضافة الصفحة للشاشة الرئيسية: زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدين افتحها من الأيقونة ودوس الجرس تاني.","On iPhone notifications only work once the page is on the Home Screen: Share → Add to Home Screen, then open it from the icon and tap the bell again.");
+  return L("الإشعارات مش اشتغلت على المتصفح ده. جرّب تفتح الصفحة من جديد وتدوس الجرس.","Notifications did not start in this browser. Reopen the page and tap the bell again.");
+}
+function turnBellOn(){
+  enablePush().then(function(ok){
+    if(ok){setBellWanted(true);loud(L("التنبيهات اتفعّلت","Notifications are on"));}
+    else{setBellWanted(false);loud(pushFailedHint());}
+    paintBell();
+  });
+}
 function paintBell(){
   var b=$("bellBtn");if(!b)return;
   var p=notifPermission();
@@ -126,14 +148,14 @@ function toggleBell(){
   if(p==="denied"){loud(bellHint());return;}
   if(p==="granted"){
     var on=!bellWanted();
-    setBellWanted(on);paintBell();
-    if(on){enablePush();loud(L("التنبيهات اتفعّلت","Notifications are on"));}
-    else loud(L("التنبيهات اتقفلت","Notifications are off"));
+    if(on){turnBellOn();return;}
+    setBellWanted(false);paintBell();
+    loud(L("التنبيهات اتقفلت","Notifications are off"));
     return;
   }
   try{
     Notification.requestPermission().then(function(res){
-      if(res==="granted"){setBellWanted(true);enablePush();loud(L("التنبيهات اتفعّلت","Notifications are on"));}
+      if(res==="granted"){turnBellOn();}
       else if(res==="denied")loud(bellHint());
       paintBell();
     }).catch(function(){paintBell();});
@@ -1512,6 +1534,7 @@ async function boot(){
     try{ if(window.__ctDbg&&window.__ctPushEndpoint)PUSH_ENDPOINT=String(window.__ctPushEndpoint); }catch(e){}
     var bb=$("bellBtn");
     if(bb&&!bb.__ctBound){bb.__ctBound=true;bb.addEventListener("click",function(ev){ev.preventDefault();toggleBell();});}
+    if(isStandalone()&&notifPermission()==="granted"&&!bellWanted())setBellWanted(true);
     paintBell();
     try{
       if(navigator.serviceWorker)navigator.serviceWorker.addEventListener("message",function(e){
