@@ -1135,6 +1135,7 @@ function renderCloudFeed(feed){
       if(rowsAll.length){rowsAll[rowsAll.length-1].classList.add("enter");}
     }
   }catch(e){}
+  try{paintPresence();}catch(e){}
   restorePlayback(feed,playing);
   feed.scrollTop=feed.scrollHeight;
   requestAnimationFrame(function(){feed.scrollTop=feed.scrollHeight;});
@@ -1183,7 +1184,8 @@ function notePresence(){
     }).catch(function(){});
   }catch(e){}
 }
-setInterval(function(){try{notePresence();paintPresence();}catch(e){}},25000);
+setInterval(function(){try{notePresence();}catch(e){}},25000);
+setInterval(function(){try{paintPresence();}catch(e){}},5000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)try{notePresence();}catch(e){}});
 function toggleReaction(mid,emoji){
   if(!db||!user||!current||connState!=="online")return;
