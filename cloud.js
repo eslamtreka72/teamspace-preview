@@ -13,8 +13,8 @@ var FBCONFIG={
 };
 var SDK="./";
 var TEAM="teams/creativity";
-var BUILD="v67";
-var BUILD_ID="b67-1535";
+var BUILD="v68";
+var BUILD_ID="b68-1650";
 var recDeferred=false;
 var connState="checking";
 var connReason="";
@@ -930,7 +930,7 @@ function watchProject(id){
       /* v67: a template goal removed by any member is stored as a doc with
          templateId + deleted, so it disappears for everyone, not only locally. */
       var removedTpl={};
-      snap.docs.forEach(function(d){var v=d.data();if(v&&v.deleted===true&&v.templateId)removedTpl[String(v.templateId)]=1;});
+      snap.docs.forEach(function(d){var v=d.data();if(v&&v.deleted===true&&String(d.id).indexOf("tpl_")===0)removedTpl[String(d.id).slice(4)]=1;});
       try{
         var curR=customState.removed[id]||[];
         var addR=Object.keys(removedTpl).filter(function(t){return curR.indexOf(t)<0;});
@@ -1069,7 +1069,9 @@ function pickAttachment(){
   input.addEventListener("change",async function(){
     var f=input.files&&input.files[0];input.remove();
     if(!f)return;
-    if(f.size>MAX_FILE){loud("الملف أكبر من الحد (2 ميجا)");return;}
+    var isImg=/^image\//.test(f.type||"");
+    if(!isImg&&f.size>MAX_FILE){loud("الملف أكبر من الحد (2 ميجا)");return;}
+    if(isImg&&f.size>40*1024*1024){loud("الصورة أكبر من ٤٠ ميجا — صوّرها أصغر","That image is over 40 MB — take a smaller one");return;}
     var info=await prepareFile(f);
     if(info.size>MAX_FILE){loud("الملف أكبر من الحد (2 ميجا)");return;}
     pendingAttachment=info;
@@ -1364,6 +1366,7 @@ function hooks(){
       return;
     }
     if(user&&current){
+      if(pendingAttachment){sendAttachment();return;}
       var input=$("messageInput");
       var text=input?input.value.trim():"";
       if(!text)return;
@@ -1408,15 +1411,23 @@ function hooks(){
       return;
     }
     if(user){
-      /* v67: removing a template goal is stored on the team so every member loses it. */
-      db.doc(TEAM+"/projects/"+pid+"/goals/tpl_"+tid).set({
-        templateId:tid,deleted:true,text:"",done:true,
-        createdBy:user.uid,createdByName:displayName(),createdAt:stamp()
-      }).then(function(){
+      /* v68: removing a template goal is stored on the team so every member loses it.
+         The doc uses exactly the shape a normal goal uses (the team rules accept that
+         create plus the same soft-delete update), and the template id lives in the id. */
+      var refT=db.doc(TEAM+"/projects/"+pid+"/goals/tpl_"+tid);
+      var markRemoved=function(){
         try{var curT=customState.removed[pid]||[];if(curT.indexOf(tid)<0){customState.removed[pid]=curT.concat([tid]);saveCustom();}}catch(e){}
-        var f=$("feed");if(f)renderCloudFeed(f);
+        var f=$("feed");if(f){f.dataset.sig="";renderCloudFeed(f);}
         loud(L("اتشالت من التيم","Removed for the team"));
-      }).catch(toastError);
+      };
+      var bt=db.batch();
+      bt.set(refT,{text:"tpl:"+tid,done:false,deleted:false,createdBy:user.uid,createdByName:displayName(),createdAt:stamp()});
+      bt.update(refT,{deleted:true,deletedAt:stamp(),deletedBy:user.uid});
+      bt.commit().then(markRemoved).catch(function(err){
+        var c=(err&&err.code)||"";
+        if(c.indexOf("already-exists")>=0){markRemoved();return;}
+        toastError(err);
+      });
       return;
     }
     return _deleteGoal(pid,tid);
@@ -1553,6 +1564,48 @@ function maybePromptAuth(){
   if(dismissed)return;
   openAuth("signin");
 }
+/* ---------- v68: attachments (photos and files) actually send ---------- */
+var attachBusy=false;
+async function sendAttachment(){
+  var att=pendingAttachment;
+  if(!att||!current)return;
+  if(attachBusy)return;
+  if(!(user&&db&&connState==="online")){
+    loud(L("مش متصلين بالتيم — المرفق هيتبعت أول ما النت يرجع","Not connected to the team — the attachment will send when the connection is back"));
+    if(connState==="offline")probeConn();
+    return;
+  }
+  attachBusy=true;
+  var pid=current.id;
+  var mi=$("messageInput");
+  var text=mi?mi.value.trim():"";
+  if(mi){mi.value="";mi.dispatchEvent(new Event("input",{bubbles:true}));}
+  pendingAttachment=null;renderPendingFile();
+  var tempId="a"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  var localUrl=att.url||(att.blob?URL.createObjectURL(att.blob):"");
+  var tmp={id:tempId,authorUid:user.uid,authorName:displayName(),createdAt:Date.now(),pending:true,text:text,
+    attachment:{fileId:tempId,name:att.name,size:att.size,type:att.type,isImage:!!att.isImage,localUrl:localUrl}};
+  (pendingCloudMsgs[pid]=pendingCloudMsgs[pid]||[]).push(tmp);
+  var f=$("feed");if(f){f.dataset.sig="";renderCloudFeed(f);f.scrollTop=f.scrollHeight;}
+  diag("attach-upload-start",att.size);
+  try{
+    var vref=await uploadAttachment({blob:att.blob,name:att.name,size:att.size,type:att.type,isImage:!!att.isImage});
+    var ref=await db.collection(TEAM+"/projects/"+pid+"/messages").add({text:text,authorUid:user.uid,authorName:displayName(),createdAt:stamp(),attachment:vref});
+    try{localFiles[vref.fileId]=att;}catch(e){}
+    try{pingPush(pid,ref.id);}catch(e){}
+    pendingCloudMsgs[pid]=(pendingCloudMsgs[pid]||[]).filter(function(m){return m.id!==tempId;});
+    var f2=$("feed");if(f2){f2.dataset.sig="";renderCloudFeed(f2);f2.scrollTop=f2.scrollHeight;}
+    diag("attach-upload-done");
+    loud(L("المرفق اتبعت ✅","Attachment sent ✅"));
+  }catch(err){
+    pendingCloudMsgs[pid]=(pendingCloudMsgs[pid]||[]).filter(function(m){return m.id!==tempId;});
+    var f3=$("feed");if(f3){f3.dataset.sig="";renderCloudFeed(f3);}
+    if(!pendingAttachment){pendingAttachment=att;renderPendingFile();}
+    toastError(err);
+  }
+  attachBusy=false;
+}
+try{window.sendAttachment=sendAttachment;}catch(e){}
 var diagLog=[];
 function diag(ev,extra){
   try{
