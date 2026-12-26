@@ -524,6 +524,43 @@ html,body{overscroll-behavior:none}
 #messageInput::placeholder{color:var(--text);opacity:.5}
 /* v69: keep the line breaks the writer typed */
 .msg-text{white-space:pre-wrap;overflow-wrap:anywhere}
+/* v74: reactions and the emoji picker */
+[data-member]{position:relative}
+[data-member].online::after{content:"";position:absolute;inset-inline-end:-1px;bottom:-1px;width:9px;height:9px;
+  border-radius:50%;background:#46e3a8;border:2px solid #0d1b1a;box-shadow:0 0 6px rgba(70,227,168,.7)}
+.rx-row{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.rx-chip{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:inherit;
+  border-radius:11px;padding:1px 7px;font-size:12px;cursor:pointer;line-height:1.5}
+.rx-chip.mine{border-color:rgba(91,227,176,.6);background:rgba(91,227,176,.14)}
+.rx-quick{display:none;gap:2px;margin-top:3px}
+.msg:hover .rx-quick,.rx-quick.on{display:flex}
+.rx-btn{border:0;background:rgba(255,255,255,.06);border-radius:9px;padding:1px 5px;font-size:13px;cursor:pointer;line-height:1.6}
+.rx-btn:active{transform:scale(.9)}
+.emoji-btn{font-size:17px;line-height:1}
+.emoji-panel{position:absolute;bottom:58px;inset-inline-end:12px;z-index:40;display:none;
+  grid-template-columns:repeat(8,1fr);gap:2px;padding:8px;border-radius:14px;max-width:288px;
+  background:rgba(18,32,30,.97);border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.emoji-panel.on{display:grid}
+.emoji-panel button{border:0;background:transparent;font-size:20px;line-height:1.5;cursor:pointer;border-radius:8px;padding:2px}
+.emoji-panel button:hover{background:rgba(255,255,255,.12)}
+/* v71: reply, quote, typing hint, cancel recording, playback speed */
+.reply-bar{display:flex;align-items:center;gap:8px;margin:0 10px 6px;padding:7px 10px;border-radius:12px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);font-size:12px;color:var(--text)}
+.reply-bar[hidden]{display:none}
+.reply-txt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}
+.reply-x{width:24px;height:24px;flex:0 0 24px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:inherit;cursor:pointer;font-size:12px}
+.typing-hint{margin:0 14px 4px;font-size:11px;opacity:.6}
+.typing-hint[hidden]{display:none}
+.reply-btn{opacity:0;flex:0 0 22px;width:22px;height:22px;align-self:center;border:0;border-radius:50%;
+  background:rgba(255,255,255,.08);color:inherit;font-size:12px;cursor:pointer;transition:opacity .15s}
+.msg:hover .reply-btn,.msg:focus-within .reply-btn{opacity:.75}
+.quote{margin:4px 0 5px;padding:5px 8px;border-inline-start:2px solid rgba(91,227,176,.7);
+  border-radius:8px;background:rgba(255,255,255,.06);font-size:12px;opacity:.85;cursor:pointer}
+.msg.flash .bubble{box-shadow:0 0 0 2px rgba(91,227,176,.55)}
+.rec-cancel{width:26px;height:26px;flex:0 0 26px;border-radius:50%;border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.06);color:inherit;font-size:12px;cursor:pointer;margin-inline-end:6px}
+.tgp-speed{flex:0 0 auto;border:0;border-radius:9px;background:rgba(255,255,255,.1);color:inherit;
+  font-size:11px;padding:3px 6px;cursor:pointer;margin-inline-start:6px}
 /* v70: light motion — only for new arrivals, and never against the device's reduced-motion setting */
 @media (prefers-reduced-motion: no-preference){
   .msg.enter{animation:ctMsgIn .18s cubic-bezier(.2,.8,.2,1) both}
@@ -629,6 +666,8 @@ html.kb-open .composer{padding-bottom:8px}
       </div>
       <div class="feed" id="feed"></div>
       <div class="composer">
+        <div class="reply-bar" id="replyBar" hidden></div>
+        <div class="typing-hint" id="typingHint" hidden></div>
         <div class="pending" id="pendingClip" hidden></div>
         <div class="box">
           <textarea id="messageInput" class="ph" rows="1" placeholder="اكتب رسالة…" aria-label="اكتب رسالة…" autocomplete="off" enterkeyhint="send"></textarea>
@@ -638,8 +677,10 @@ html.kb-open .composer{padding-bottom:8px}
             <span class="rec-label" id="recLabel">جاري التسجيل</span>
             <span class="rec-time" id="recTime">0:00</span>
             <div class="rec-wave" id="recWave"></div>
+            <button class="rec-cancel" id="cancelRecording" type="button" aria-label="إلغاء التسجيل">✕</button>
             <button class="rec-stop" id="stopRecording" type="button" aria-label="إيقاف التسجيل"><i></i></button>
           </div>
+          <button class="mic emoji-btn" id="emojiBtn" type="button" aria-label="إيموجي">😊</button>
           <button class="send" id="sendMessage" type="button" data-i18n="send">إرسال</button>
         </div>
       </div>
@@ -997,7 +1038,7 @@ function showToast(message,actionLabel,action){
 function hideToast(){const box=document.getElementById('toast');if(box)box.hidden=true;clearTimeout(toastTimer);}
 function openTrash(){goToSection('trash');}
 function showRecordingStatus(message){const el=document.getElementById('recordingStatus');el.textContent=message;if(message){clearTimeout(showRecordingStatus.timer);showRecordingStatus.timer=setTimeout(()=>{if(!recording)el.textContent='';},5000);}}
-let recorder=null,recordingStream=null,recordingChunks=[],recordingStartedAt=0,recordingProjectId=null,recordingTimer=null,recording=false;
+let recorder=null,recordingStream=null,recordingChunks=[],recordingStartedAt=0,recordingProjectId=null,recordingTimer=null,recording=false,cancelNext=false;
 let audioCtx=null,analyser=null,waveRaf=null,waveLevels=[];
 // A single AudioContext is created up front and resumed on the first touch
 // anywhere in the page. Tapping the mic then finds it already running, so the
@@ -1142,8 +1183,19 @@ async function startRecording(){
   }
 }
 function stopRecording(){if(recorder&&recording&&recorder.state!=='inactive'){try{recorder.stop();}catch(e){showRecordingStatus(T('micError'));}}}
+window.__tsCancelRecording=function(){
+  if(!recording)return;
+  cancelNext=true;
+  try{ if(recorder&&recorder.state!=='inactive')recorder.stop(); }catch(e){ cancelNext=false; }
+};
 window.__recState=function(){return {recording:recording,chunks:recordingChunks.length,elapsed:recording?Date.now()-recordingStartedAt:0,state:recorder?recorder.state:"none",chunkTimes:(window.__chunkTimes||[]).slice()};};
 async function finishRecording(){
+  if(cancelNext){
+    cancelNext=false;recordingChunks=[];recordingStream=null;recorder=null;recording=false;scheduleMicRelease(20000);
+    clearInterval(recordingTimer);recordingTimer=null;teardownAudio();setRecordingUI(false);
+    document.getElementById('recTime').textContent='0:00';showRecordingStatus('');
+    return;
+  }
   const target=recordingProjectId,durationMs=Math.max(0,Date.now()-recordingStartedAt),type=(recordingChunks[0]&&recordingChunks[0].type)||(recorder&&recorder.mimeType)||'audio/webm';
   const chunks=recordingChunks;recordingChunks=[];recordingStream=null;recorder=null;recording=false;scheduleMicRelease(20000);
   clearInterval(recordingTimer);recordingTimer=null;teardownAudio();setRecordingUI(false);
@@ -1629,6 +1681,38 @@ function resizeMessageInput(){
 document.addEventListener('input',event=>{
   if(event.target&&event.target.id==='messageInput') resizeMessageInput();
 });
+const EMOJIS=['😊','😂','❤️','👍','🙏','🔥','😍','😅','😭','😡','🤔','😉','😎','🤝','💪','👏','✨','🎉','✅','❌','⚠️','📌','📎','📷','🎤','🎧','💡','🚀','⏰','📅','💬','🔔','😴','🤯','😢','😮','🙈','🤷','👌','🫡','🥳','😇','🧠','☕','🍀','🌙','☀️','⭐'];
+function insertAtCaret(text){
+  const ta=document.getElementById('messageInput');
+  const start=typeof ta.selectionStart==='number'?ta.selectionStart:ta.value.length;
+  const end=typeof ta.selectionEnd==='number'?ta.selectionEnd:ta.value.length;
+  ta.value=ta.value.slice(0,start)+text+ta.value.slice(end);
+  ta.selectionStart=ta.selectionEnd=start+text.length;
+  ta.dispatchEvent(new Event('input',{bubbles:true}));
+  ta.focus();
+}
+(function(){
+  const btn=document.getElementById('emojiBtn');
+  const panel=document.createElement('div');
+  panel.className='emoji-panel';panel.id='emojiPanel';
+  EMOJIS.forEach(function(e){
+    const b=document.createElement('button');b.type='button';b.textContent=e;
+    b.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();insertAtCaret(e);});
+    panel.appendChild(b);
+  });
+  document.querySelector('.composer').appendChild(panel);
+  btn.addEventListener('click',function(ev){
+    ev.preventDefault();ev.stopPropagation();
+    panel.classList.toggle('on');
+  });
+  document.addEventListener('click',function(ev){
+    if(!panel.contains(ev.target)&&ev.target!==btn)panel.classList.remove('on');
+  });
+})();
+document.getElementById('cancelRecording').addEventListener('click',event=>{
+  event.preventDefault();event.stopPropagation();
+  if(window.__tsCancelRecording)window.__tsCancelRecording();
+});
 document.getElementById('messageInput').addEventListener('paste',event=>{
   /* v69: an image on the clipboard becomes an attachment; text and links paste normally. */
   const dt=event.clipboardData;
@@ -1694,7 +1778,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=73"></script>
+<script src="./cloud.js?v=75"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
