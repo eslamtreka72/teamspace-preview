@@ -1617,7 +1617,9 @@ document.addEventListener('input',event=>{
   if(event.target&&event.target.id==='messageInput') resizeMessageInput();
 });
 document.getElementById('messageInput').addEventListener('keydown',event=>{
-  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
+  /* v67: only a plain Enter sends. Shift/Alt/Ctrl/Cmd+Enter insert a new line,
+     so writing a second line no longer fires the message. */
+  if(event.key==='Enter'&&!event.shiftKey&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.isComposing){
     event.preventDefault();
     sendChatMessage();
   }
@@ -1658,7 +1660,7 @@ if(window.visualViewport){
 
 section='home'; view='list'; showView('list'); applyLang(); updateListAction();
 </script>
-<script src="./cloud.js?v=66"></script>
+<script src="./cloud.js?v=67"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'}).catch(() => {}));
